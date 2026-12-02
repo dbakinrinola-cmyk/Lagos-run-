@@ -1,0 +1,6 @@
+{
+  "name": "Lagos Run",
+  "description": "3D endless runner adventure through vibrant districts of Lagos, Nigeria.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
