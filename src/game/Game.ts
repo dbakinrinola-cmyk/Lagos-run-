@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioManager } from '../audio/AudioManager';
 import { MissionManager } from '../missions/MissionManager';
 import { CharacterManager } from '../player/CharacterManager';
 import { Player } from '../player/Player';
 import { Pursuer } from '../player/Pursuer';
 import { PowerUpManager } from '../powerups/PowerUpManager';
+import { createSunsetEnvMap } from '../world/SkyAtmosphere';
 import { WorldManager } from '../world/WorldManager';
+import { CinematicComposer } from './CinematicComposer';
 import { CollisionSystem } from './CollisionSystem';
 import { DifficultyManager } from './DifficultyManager';
 import { GameLoop, detectSoftwareWebGL } from './GameLoop';
@@ -38,6 +39,7 @@ export class Game {
 
   private container: HTMLElement | null = null;
   private renderer!: THREE.WebGLRenderer;
+  private composer!: CinematicComposer;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
   private sunLight!: THREE.DirectionalLight;
@@ -56,6 +58,8 @@ export class Game {
   private bannerMessage: string | null = null;
   private skyCoinTimer = 0;
   private cameraShake = 0;
+  private cameraRoll = 0;
+  private motionBlurCurrent = 0;
   private lastNearMissHorn = 0;
   private wasNewHighScore = false;
   private xpEarned = 0;
@@ -84,9 +88,8 @@ export class Game {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.applyGraphicsQuality(settings.graphicsQuality);
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
@@ -96,47 +99,44 @@ export class Game {
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
 
-    // 2. Scene + Fog + RoomEnvironment IBL
+    // 2. Scene + Atmospheric Sunset Fog + Procedural Sunset IBL Reflections
     this.scene = new THREE.Scene();
     const startDistrict = DISTRICTS.find((d) => d.id === this.saveManager.getData().selectedStartDistrict) || DISTRICTS[0];
-    this.scene.background = new THREE.Color(startDistrict.skyColor);
-    this.scene.fog = new THREE.FogExp2(startDistrict.fogColor, 0.0095);
+    this.scene.background = new THREE.Color(0xfdba74);
+    this.scene.fog = new THREE.FogExp2(0xfdba74, 0.0085);
 
-    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    this.envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.envTexture = createSunsetEnvMap(this.renderer);
     this.scene.environment = this.envTexture;
-    pmremGenerator.dispose();
 
     // 3. Camera
-    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 240);
+    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 260);
     this.camera.position.set(2.4, 2.5, 4.8);
     this.camera.lookAt(0, 1.2, 0);
 
-    // 4. Warm Key Sun + Cool Hemisphere Fill + Rim
-    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x92400e, 0.72);
+    // 4. Warm Nigerian Sunset Key Light + Cool Coastal Sky/Terracotta Hemisphere Fill + Rim
+    const hemi = new THREE.HemisphereLight(0x93c5fd, 0x9a3412, 0.82);
     this.scene.add(hemi);
 
-    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.65);
-    this.sunLight.position.set(16, 28, 18);
+    this.sunLight = new THREE.DirectionalLight(0xffd9a0, 1.9);
+    this.sunLight.position.set(-14, 22, -26);
     this.sunLight.shadow.camera.near = 1;
-    this.sunLight.shadow.camera.far = 90;
+    this.sunLight.shadow.camera.far = 96;
     this.sunLight.shadow.camera.left = -18;
     this.sunLight.shadow.camera.right = 18;
-    this.sunLight.shadow.camera.top = 24;
+    this.sunLight.shadow.camera.top = 26;
     this.sunLight.shadow.camera.bottom = -14;
     this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.02;
+    this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
-    rimLight.position.set(-14, 12, -20);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+    rimLight.position.set(14, 12, 22);
     this.scene.add(rimLight);
 
-    // 5. World, Player, Pursuer
+    // 5. World, Player, Pursuer, Post-Processing
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.world = new WorldManager(maxAniso, this.saveManager, this.difficulty);
-    this.world.setQuality(settings.graphicsQuality);
     this.world.reset(startDistrict.id, this.scene);
     this.scene.add(this.world.group);
 
@@ -145,6 +145,17 @@ export class Game {
 
     this.pursuer = new Pursuer();
     this.scene.add(this.pursuer.group);
+
+    this.composer = new CinematicComposer(
+      this.renderer,
+      this.scene,
+      this.camera,
+      this.isSoftwareGl,
+      width,
+      height,
+    );
+
+    this.applyGraphicsQuality(settings.graphicsQuality);
 
     // Pre-compile shaders on GPU devices
     if (!this.isSoftwareGl) {
@@ -174,6 +185,7 @@ export class Game {
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
+    this.composer.dispose();
     this.world.dispose();
     this.envTexture?.dispose();
     this.renderer.dispose();
@@ -229,6 +241,8 @@ export class Game {
     this.wasNewHighScore = false;
     this.xpEarned = 0;
     this.cameraShake = 0;
+    this.cameraRoll = 0;
+    this.motionBlurCurrent = 0;
     this.skyCoinTimer = 0;
     this.stumbleGraceTimer = 0;
     this.menuCameraMode = 'menu';
@@ -261,6 +275,8 @@ export class Game {
     this.player.setCharacter(this.characters.getSelected());
     this.player.reset();
     this.pursuer.reset();
+    this.motionBlurCurrent = 0;
+    this.composer?.setMotionBlur(0);
     this.audio.setDistrictBaseFreq(spec.musicBaseHz);
     this.audio.startMusic('menu');
     this.emitHud(true);
@@ -291,6 +307,7 @@ export class Game {
       }
     }
     this.world?.setQuality(quality);
+    this.composer?.setQuality(quality);
   }
 
   private handleSaveChange = (): void => {
@@ -342,13 +359,14 @@ export class Game {
   private tick = (dt: number, elapsed: number): void => {
     if (this.contextLost) return;
 
-    // Adaptive rendering quality safeguard for low-end GPUs
+    // Adaptive rendering quality safeguard for entry-level Android GPUs
     if (!this.isSoftwareGl && !this.adaptiveDprReduced && dt > 0.045) {
       this.slowFrameAcc += dt;
       this.slowFrameCount += 1;
       if (this.slowFrameCount > 45 && this.slowFrameAcc > 2.2) {
         this.adaptiveDprReduced = true;
         this.renderer.setPixelRatio(1);
+        this.composer.setQuality('medium');
       }
     }
 
@@ -361,6 +379,9 @@ export class Game {
 
     if (this.phase === GamePhase.MENU) {
       this.player.update(dt, false, 0, false, false);
+      this.composer.setMotionBlur(0);
+      this.camera.rotation.z = 0;
+
       if (this.menuCameraMode === 'shop') {
         this.player.group.rotation.y = Math.PI + elapsed * 0.85;
         this.camera.position.set(
@@ -375,12 +396,12 @@ export class Game {
         this.camera.position.set(Math.sin(angle) * 3.8, 2.35, Math.cos(angle) * 4.4);
         this.camera.lookAt(0, 1.15, -1.5);
       }
-      this.renderer.render(this.scene, this.camera);
+      this.composer.render();
       return;
     }
 
     if (this.phase === GamePhase.PAUSED) {
-      this.renderer.render(this.scene, this.camera);
+      this.composer.render();
       return;
     }
 
@@ -404,7 +425,6 @@ export class Game {
         this.saveManager.getData().totalDistance + this.scoreManager.getDistance(),
       );
 
-      // Jetpack sky coins
       if (jetpack) {
         this.skyCoinTimer -= dt;
         if (this.skyCoinTimer <= 0) {
@@ -429,13 +449,20 @@ export class Game {
     }
 
     // Update player & pursuer
-    this.player.update(dt, isPlaying, speedFactor, jetpack, shield, (left) => {
-      if (isPlaying) this.audio.playFootstep(left);
-    });
+    this.player.update(
+      dt,
+      isPlaying,
+      speedFactor,
+      jetpack,
+      shield,
+      (left) => {
+        if (isPlaying) this.audio.playFootstep(left);
+      },
+      speedBoost,
+    );
     this.pursuer.update(dt, this.player.controller.x, isPlaying, speedFactor);
 
     if (isPlaying) {
-      // Collectibles
       const { coinsCollected, powerUpsCollected } = this.world.collectibles.update(
         dt,
         speed,
@@ -449,6 +476,7 @@ export class Game {
         for (let i = 0; i < coinsCollected; i++) {
           added += this.scoreManager.addCoin(doubleCoins);
         }
+        this.player.triggerCoinCollect();
         this.powerUps.addSpecialCharge(coinsCollected * 0.025);
         this.missions.reportEvent('coin', added);
         this.audio.playCoin();
@@ -467,7 +495,6 @@ export class Game {
         this.stumbleGraceTimer = Math.max(0, this.stumbleGraceTimer - dt);
       }
 
-      // Collisions
       const invincible = jetpack || speedBoost || this.stumbleGraceTimer > 0;
       const collision = this.collisionSystem.check(
         this.player,
@@ -489,7 +516,7 @@ export class Game {
 
       if (collision.hitType !== 'none') {
         if (this.powerUps.consumeShield()) {
-          // Shield saves player!
+          this.player.triggerRecovery();
           this.audio.playCollision(false);
           this.cameraShake = 0.25;
           if (collision.hitVehicle) this.world.traffic.deactivate(collision.hitVehicle);
@@ -497,37 +524,40 @@ export class Game {
           this.pursuer.pushBack();
           this.showBanner('SHIELD SAVED YOU!', 1.8);
         } else if (collision.hitType === 'minor' && !this.pursuer.isDangerous()) {
-          // Stumble recovery mechanic: Officer Bello catches up right behind you!
           this.player.controller.triggerStumble();
           this.pursuer.triggerStumbleChase();
           this.stumbleGraceTimer = 0.7;
           this.audio.playCollision(false);
           this.audio.playWhistle();
-          this.cameraShake = 0.28;
+          this.cameraShake = 0.3;
           if (collision.hitObstacle) this.world.obstacles.deactivate(collision.hitObstacle);
-          this.showBanner('STUMBLED! RECOVER — OFFICER BELLO IS CLOSE!', 2.5);
+          this.showBanner('STUMBLED! RECOVER — LASMA IS CLOSE!', 2.5);
         } else {
-          // Fatal crash or caught by Pursuer
           this.triggerGameOver();
         }
       }
     }
 
-    // Dynamic third-person chase camera (adapts to portrait/landscape)
+    // Dynamic CGI Third-Person Chase Camera (FOV surge + stride bob + corner banking roll)
     const aspect = this.camera.aspect;
     const isPortrait = aspect < 1;
-    const targetFov = (isPortrait ? 72 : 60) + (speedBoost ? 8 : 0) + (jetpack ? 4 : 0);
+    const targetFov = (isPortrait ? 72 : 60) + speedFactor * 5.5 + (speedBoost ? 8 : 0) + (jetpack ? 4.5 : 0);
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = Physics.damp(this.camera.fov, targetFov, 6, dt);
       this.camera.updateProjectionMatrix();
     }
 
-    const desiredCamX = this.player.controller.x * 0.62;
-    const desiredCamY = (isPortrait ? 5.2 : 4.2) + this.player.controller.y * 0.72;
-    const desiredCamZ = isPortrait ? 8.8 : 7.0;
+    const sprintBob =
+      isPlaying && this.player.controller.isGrounded && !this.player.controller.isSliding
+        ? Math.sin(elapsed * (15 + speedFactor * 7)) * 0.045
+        : 0;
 
-    this.camPos.x = Physics.damp(this.camPos.x, desiredCamX, 10, dt);
-    this.camPos.y = Physics.damp(this.camPos.y, desiredCamY, 8, dt);
+    const desiredCamX = this.player.controller.x * 0.64;
+    const desiredCamY = (isPortrait ? 5.15 : 4.15) + this.player.controller.y * 0.72 + sprintBob;
+    const desiredCamZ = (isPortrait ? 8.8 : 7.0) + (speedBoost ? 0.55 : 0);
+
+    this.camPos.x = Physics.damp(this.camPos.x, desiredCamX, 11, dt);
+    this.camPos.y = Physics.damp(this.camPos.y, desiredCamY, 9, dt);
     this.camPos.z = Physics.damp(this.camPos.z, desiredCamZ, 8, dt);
 
     let shakeX = 0;
@@ -540,13 +570,26 @@ export class Game {
 
     this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
     this.camTarget.set(
-      Physics.damp(this.camTarget.x, this.player.controller.x * 0.45, 10, dt),
-      Physics.damp(this.camTarget.y, 1.45 + this.player.controller.y * 0.55, 8, dt),
-      -10,
+      Physics.damp(this.camTarget.x, this.player.controller.x * 0.45, 11, dt),
+      Physics.damp(this.camTarget.y, 1.48 + this.player.controller.y * 0.55, 9, dt),
+      -12,
     );
     this.camera.lookAt(this.camTarget);
 
-    this.renderer.render(this.scene, this.camera);
+    // Subtle cinematic roll tilt when carving across Lagos lanes
+    const laneDelta = this.player.controller.targetX - this.player.controller.x;
+    const desiredRoll = isPlaying ? THREE.MathUtils.clamp(-laneDelta * 0.025, -0.05, 0.05) : 0;
+    this.cameraRoll = Physics.damp(this.cameraRoll, desiredRoll, 10, dt);
+    this.camera.rotation.z += this.cameraRoll;
+
+    // Velocity-scaled peripheral radial motion blur during high-speed runs & boosts
+    const targetBlur = isPlaying
+      ? Math.min(1, speedFactor * 0.48 + (speedBoost ? 0.45 : 0) + (jetpack ? 0.25 : 0))
+      : 0;
+    this.motionBlurCurrent = Physics.damp(this.motionBlurCurrent, targetBlur, 7, dt);
+    this.composer.setMotionBlur(this.motionBlurCurrent);
+
+    this.composer.render();
 
     // Emit HUD updates at ~20Hz to keep React UI silky without GC pressure
     if (elapsed - this.lastHudEmit > 0.05) {
@@ -559,7 +602,7 @@ export class Game {
     this.phase = GamePhase.GAME_OVER;
     this.player.controller.triggerCrash();
     this.pursuer.triggerCatch();
-    this.cameraShake = 0.5;
+    this.cameraShake = 0.52;
     this.audio.playCollision(true);
     this.audio.stopMusic();
     setTimeout(() => {
@@ -628,6 +671,7 @@ export class Game {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.composer?.setSize(width, height);
   };
 
   private handleContextLost = (e: Event): void => {

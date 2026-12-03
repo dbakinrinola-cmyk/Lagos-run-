@@ -41,13 +41,6 @@ export class DistrictManager {
     this.currentSky.lerp(targetSky, Math.min(1, dt * 1.4));
     this.currentFog.lerp(targetFog, Math.min(1, dt * 1.4));
 
-    if (scene.background instanceof THREE.Color) {
-      scene.background.copy(this.currentSky);
-    }
-    if (scene.fog instanceof THREE.FogExp2 || scene.fog instanceof THREE.Fog) {
-      scene.fog.color.copy(this.currentFog);
-    }
-
     return { changed, spec };
   }
 

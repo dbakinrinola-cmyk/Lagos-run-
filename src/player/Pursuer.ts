@@ -1,32 +1,33 @@
 import * as THREE from 'three';
 import { CharacterSpec } from '../game/GameState';
 import { Physics } from '../game/Physics';
-import { buildCharacterRig } from './Player';
-import { CharacterRig, PlayerAnimation } from './PlayerAnimation';
+import { buildCharacterRig, RiggedCharacter } from './CharacterModel';
+import { PlayerAnimation } from './PlayerAnimation';
 
 const PURSUER_SPEC: CharacterSpec = {
   id: 'tunde',
   name: 'Officer Bello',
-  title: 'Lagos Traffic Marshall',
+  title: 'LASMA Enforcement Marshall',
   neighbourhood: 'Oshodi',
   price: 0,
-  specialName: 'Whistle Chase',
+  specialName: 'LASMA Whistle Chase',
   specialDescription: 'Pursuer',
   specialPowerUp: 'speed_boost',
   skinColor: 0x5c341f,
   hairColor: 0x7f1d1d,
   hairStyle: 'cap',
-  outfitPrimary: 0x991b1b,
-  outfitSecondary: 0xfbbf24,
+  outfitPrimary: 0x881337,
+  outfitSecondary: 0xfacc15,
   shoeColor: 0x0f172a,
 };
 
 export class Pursuer {
   public readonly group = new THREE.Group();
-  private rig: CharacterRig;
+  private rig: RiggedCharacter;
   private animator = new PlayerAnimation();
+  private contactShadow: THREE.Mesh;
 
-  // z = +5.8 is out behind camera; z = +2.2 is right behind player in frame!
+  // z = +6.4 is behind camera; z = +2.15 is right behind player in frame
   private currentZ = 6.2;
   private targetZ = 6.2;
   private currentX = 0;
@@ -36,6 +37,21 @@ export class Pursuer {
   constructor() {
     this.rig = buildCharacterRig(PURSUER_SPEC, true);
     this.group.add(this.rig.root);
+
+    const shadowGeo = new THREE.CircleGeometry(0.64, 16);
+    shadowGeo.rotateX(-Math.PI / 2);
+    this.contactShadow = new THREE.Mesh(
+      shadowGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0x020617,
+        transparent: true,
+        opacity: 0.4,
+        depthWrite: false,
+      }),
+    );
+    this.contactShadow.position.y = 0.025;
+    this.group.add(this.contactShadow);
+
     this.reset();
   }
 
@@ -49,10 +65,9 @@ export class Pursuer {
   }
 
   public triggerStartChase(): void {
-    // At the start of a run, Officer Bello chases right behind for 3.5 seconds before dropping back!
     this.currentZ = 2.6;
     this.targetZ = 2.6;
-    this.dangerTimer = 3.2;
+    this.dangerTimer = 3.5;
     this.group.visible = true;
   }
 
@@ -100,6 +115,7 @@ export class Pursuer {
     }
 
     this.currentZ = Physics.damp(this.currentZ, this.targetZ, 4.5, dt);
+    const prevX = this.currentX;
     this.currentX = Physics.damp(this.currentX, playerX, 8, dt);
 
     if (this.reactHop > 0) {
@@ -109,7 +125,15 @@ export class Pursuer {
 
     this.group.visible = this.currentZ < 6.0;
     this.rig.root.position.set(this.currentX, hopY, this.currentZ);
+    const turnTilt = THREE.MathUtils.clamp((prevX - this.currentX) * 2.5, -0.22, 0.22);
+    this.rig.root.rotation.z = turnTilt;
+    this.contactShadow.position.set(this.currentX, 0.025, this.currentZ);
 
-    this.animator.update(this.rig, isPlaying ? 'run' : 'idle', dt, speedFactor);
+    this.animator.update(this.rig, {
+      mode: isPlaying ? (speedFactor > 0.55 ? 'sprint' : 'run') : 'idle',
+      dt,
+      speedFactor,
+      turnTilt,
+    });
   }
 }

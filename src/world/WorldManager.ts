@@ -8,6 +8,7 @@ import { EnvironmentGenerator } from './EnvironmentGenerator';
 import { MaterialLibrary } from './MaterialLibrary';
 import { ObstacleKind, ObstacleManager } from './ObstacleManager';
 import { RoadGenerator } from './RoadGenerator';
+import { SkyAtmosphere } from './SkyAtmosphere';
 import { TrafficManager, VehicleType } from './TrafficManager';
 
 const ALL_LANES: Lane[] = [Lane.LEFT, Lane.MIDDLE, Lane.RIGHT];
@@ -17,6 +18,7 @@ export class WorldManager {
   public readonly group = new THREE.Group();
   public readonly materials: MaterialLibrary;
   public readonly districts: DistrictManager;
+  public readonly sky: SkyAtmosphere;
   public readonly road: RoadGenerator;
   public readonly environment: EnvironmentGenerator;
   public readonly traffic: TrafficManager;
@@ -33,6 +35,8 @@ export class WorldManager {
   ) {
     this.materials = new MaterialLibrary(maxAnisotropy);
     this.districts = new DistrictManager(saveManager);
+    this.sky = new SkyAtmosphere();
+    this.group.add(this.sky.group);
     this.road = new RoadGenerator(this.group, this.materials);
     this.environment = new EnvironmentGenerator(this.group, this.materials);
     this.traffic = new TrafficManager(this.group, this.materials);
@@ -47,10 +51,7 @@ export class WorldManager {
   public reset(startDistrict: DistrictId, scene: THREE.Scene): DistrictSpec {
     this.districts.reset(startDistrict);
     const spec = this.districts.getCurrentSpec();
-    scene.background = new THREE.Color(spec.skyColor);
-    if (scene.fog instanceof THREE.FogExp2 || scene.fog instanceof THREE.Fog) {
-      scene.fog.color.setHex(spec.fogColor);
-    }
+    this.sky.reset(spec, scene);
     this.road.reset(spec);
     this.environment.reset(spec);
     this.traffic.reset();
@@ -71,6 +72,7 @@ export class WorldManager {
   ): { districtChanged: boolean; spec: DistrictSpec } {
     const deltaZ = isPlaying ? worldSpeed * dt : 0;
     const { changed, spec } = this.districts.update(totalDistance, dt, scene);
+    this.sky.update(dt, elapsed, spec, scene);
 
     if (isPlaying) {
       this.road.update(deltaZ, spec);
@@ -141,15 +143,12 @@ export class WorldManager {
     // Either keep freeLane open with coins OR place an overhead gantry / low barricade with jump arc coins
     const freeRoll = Math.random();
     if (freeRoll < 0.22 && distance > 120) {
-      // Slide-under overhead gantry in the path + coins right under it!
       this.obstacles.spawn('overhead_gantry', freeLane, spawnZ);
       this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3, 5, 2.2, 0);
     } else if (freeRoll < 0.42 && distance > 60) {
-      // Jumpable low barrier with guiding coin arc!
       this.obstacles.spawn(pickJumpable(), freeLane, spawnZ);
       this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3.5, 5, 1.75, 1.65);
     } else {
-      // Wide-open lane with a clean coin trail
       this.collectibles.spawnCoinTrail(freeLane, spawnZ + 4, 5 + Math.floor(Math.random() * 4), 2.4, 0);
     }
 
@@ -165,6 +164,7 @@ export class WorldManager {
   }
 
   public dispose(): void {
+    this.sky.dispose();
     this.materials.dispose();
   }
 }

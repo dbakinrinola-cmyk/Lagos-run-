@@ -15,16 +15,21 @@ export interface ActiveVehicle {
   height: number;
   depth: number;
   group: THREE.Group;
-  wheels: THREE.Mesh[];
+  wheels: THREE.Group[];
   nearMissAwarded: boolean;
 }
 
 export class TrafficManager {
   private pool: ActiveVehicle[] = [];
-  private wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 12);
+  private tireGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14);
+  private rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.26, 10);
+  private shadowGeo = new THREE.PlaneGeometry(1, 1);
 
   constructor(private parent: THREE.Group, private materials: MaterialLibrary) {
-    this.wheelGeo.rotateZ(Math.PI / 2);
+    this.tireGeo.rotateZ(Math.PI / 2);
+    this.rimGeo.rotateZ(Math.PI / 2);
+    this.shadowGeo.rotateX(-Math.PI / 2);
+
     const types: VehicleType[] = [
       'danfo_parked', 'danfo_parked',
       'danfo_moving', 'danfo_moving',
@@ -42,22 +47,47 @@ export class TrafficManager {
 
   private buildVehicle(type: VehicleType): ActiveVehicle {
     const group = new THREE.Group();
-    const wheels: THREE.Mesh[] = [];
+    const wheels: THREE.Group[] = [];
     const addWheel = (x: number, y: number, z: number, scale = 1) => {
-      const w = new THREE.Mesh(this.wheelGeo, this.materials.tireMaterial);
-      w.position.set(x, y, z);
-      w.scale.setScalar(scale);
-      w.castShadow = true;
-      group.add(w);
-      wheels.push(w);
+      const wGroup = new THREE.Group();
+      wGroup.position.set(x, y, z);
+      wGroup.scale.setScalar(scale);
+      const tire = new THREE.Mesh(this.tireGeo, this.materials.tireMaterial);
+      tire.castShadow = true;
+      const rim = new THREE.Mesh(this.rimGeo, this.materials.chromeMaterial);
+      wGroup.add(tire, rim);
+      group.add(wGroup);
+      wheels.push(wGroup);
     };
 
-    const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const taillightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    const contactShadowMat = new THREE.MeshBasicMaterial({
+      color: 0x020617,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+    });
+
+    const headlightMat = new THREE.MeshStandardMaterial({
+      color: 0xfef9c3,
+      emissive: 0xfef08a,
+      emissiveIntensity: 1.6,
+      roughness: 0.15,
+    });
+    const taillightMat = new THREE.MeshStandardMaterial({
+      color: 0xfca5a5,
+      emissive: 0xef4444,
+      emissiveIntensity: 1.45,
+      roughness: 0.2,
+    });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
 
     if (type === 'danfo_parked' || type === 'danfo_moving') {
-      // Composite 8-part Lagos Danfo Bus
+      // Composite 10-part Lagos Danfo Bus with clearcoat, grille, chrome bumpers, hubcaps & contact AO
+      const shadow = new THREE.Mesh(this.shadowGeo, contactShadowMat);
+      shadow.scale.set(2.45, 5.2, 1);
+      shadow.position.y = 0.02;
+      group.add(shadow);
+
       const hull = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.85, 4.9), this.materials.danfoSideMaterial);
       hull.position.y = 1.25;
       hull.castShadow = true;
@@ -65,28 +95,36 @@ export class TrafficManager {
       group.add(hull);
 
       const roof = new THREE.Mesh(
-        new THREE.BoxGeometry(1.9, 0.14, 4.5),
-        new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.45 }),
+        new THREE.BoxGeometry(1.92, 0.16, 4.55),
+        new THREE.MeshPhysicalMaterial({ color: 0xfef08a, roughness: 0.35, clearcoat: 0.6 }),
       );
       roof.position.y = 2.22;
       group.add(roof);
 
-      const rack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 2.2), darkMat);
-      rack.position.set(0, 2.38, 0.4);
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.18, 2.3), darkMat);
+      rack.position.set(0, 2.38, 0.35);
       group.add(rack);
 
-      const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.72, 0.1), this.materials.glassMaterial);
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.72, 0.1), this.materials.glassMaterial);
       windshield.position.set(0, 1.62, 2.45);
       group.add(windshield);
 
-      const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.24, 0.2), this.materials.chromeMaterial);
-      bumper.position.set(0, 0.48, 2.48);
-      group.add(bumper);
+      const frontGrille = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.36, 0.12), darkMat);
+      frontGrille.position.set(0, 0.85, 2.46);
+      group.add(frontGrille);
+
+      const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.22, 0.22), this.materials.chromeMaterial);
+      bumperF.position.set(0, 0.46, 2.48);
+      const bumperB = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.22, 0.22), this.materials.chromeMaterial);
+      bumperB.position.set(0, 0.46, -2.48);
+      group.add(bumperF, bumperB);
 
       [-0.72, 0.72].forEach((lx) => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.1), headlightMat);
-        hl.position.set(lx, 0.84, 2.46);
-        group.add(hl);
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.1), headlightMat);
+        hl.position.set(lx, 0.85, 2.46);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.1), taillightMat);
+        tl.position.set(lx, 0.85, -2.46);
+        group.add(hl, tl);
       });
 
       addWheel(-0.98, 0.36, 1.55);
@@ -110,22 +148,26 @@ export class TrafficManager {
     }
 
     if (type === 'keke') {
-      // Composite 7-part Keke Napep Tricycle
+      const shadow = new THREE.Mesh(this.shadowGeo, contactShadowMat);
+      shadow.scale.set(1.8, 2.8, 1);
+      shadow.position.y = 0.02;
+      group.add(shadow);
+
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.9, 2.45), this.materials.kekeSideMaterial);
       body.position.y = 0.68;
       body.castShadow = true;
       group.add(body);
 
       const canopy = new THREE.Mesh(
-        new THREE.BoxGeometry(1.48, 0.16, 2.3),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 }),
+        new THREE.BoxGeometry(1.5, 0.16, 2.32),
+        new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.4, clearcoat: 0.55 }),
       );
       canopy.position.set(0, 1.72, -0.05);
       canopy.castShadow = true;
       group.add(canopy);
 
       [[-0.65, -1.0], [0.65, -1.0], [-0.65, 0.85], [0.65, 0.85]].forEach(([px, pz]) => {
-        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6), darkMat);
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 6), darkMat);
         strut.position.set(px, 1.35, pz);
         group.add(strut);
       });
@@ -135,7 +177,7 @@ export class TrafficManager {
       shield.rotation.x = -0.2;
       group.add(shield);
 
-      const headLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.1, 8), headlightMat);
+      const headLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.12, 10), headlightMat);
       headLamp.rotation.x = Math.PI / 2;
       headLamp.position.set(0, 0.72, 1.24);
       group.add(headLamp);
@@ -160,29 +202,37 @@ export class TrafficManager {
     }
 
     if (type === 'motorcycle') {
-      // Composite 5-part Okada Motorcycle + Helmeted Rider
+      const shadow = new THREE.Mesh(this.shadowGeo, contactShadowMat);
+      shadow.scale.set(0.95, 2.2, 1);
+      shadow.position.y = 0.02;
+      group.add(shadow);
+
       const frame = new THREE.Mesh(
-        new THREE.BoxGeometry(0.44, 0.52, 1.75),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.3 }),
+        new THREE.BoxGeometry(0.46, 0.52, 1.75),
+        new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.28, metalness: 0.35, clearcoat: 0.8 }),
       );
       frame.position.y = 0.62;
       frame.castShadow = true;
       group.add(frame);
 
       const riderBody = new THREE.Mesh(
-        new THREE.BoxGeometry(0.48, 0.7, 0.42),
-        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.7 }),
+        new THREE.CapsuleGeometry(0.22, 0.42, 4, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.65 }),
       );
       riderBody.position.set(0, 1.18, -0.1);
-      riderBody.rotation.x = 0.22;
+      riderBody.rotation.x = 0.25;
       group.add(riderBody);
 
       const helmet = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22, 10, 10),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 }),
+        new THREE.SphereGeometry(0.22, 12, 12),
+        new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.18, clearcoat: 0.9 }),
       );
       helmet.position.set(0, 1.65, 0.02);
       group.add(helmet);
+
+      const helmetVisor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.16), this.materials.neonCyanMat);
+      helmetVisor.position.set(0, 1.64, 0.16);
+      group.add(helmetVisor);
 
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), headlightMat);
       lamp.position.set(0, 0.86, 0.9);
@@ -206,33 +256,46 @@ export class TrafficManager {
       };
     }
 
-    // Lagos Yellow Taxi / Sedan
+    // Futuristic Lagos Yellow E-Taxi / Sedan
+    const shadow = new THREE.Mesh(this.shadowGeo, contactShadowMat);
+    shadow.scale.set(2.2, 4.4, 1);
+    shadow.position.y = 0.02;
+    group.add(shadow);
+
     const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(1.88, 0.74, 4.1),
-      new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.32, metalness: 0.25 }),
+      new THREE.BoxGeometry(1.88, 0.72, 4.15),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xfbbf24,
+        roughness: 0.24,
+        metalness: 0.28,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.1,
+      }),
     );
     chassis.position.y = 0.62;
     chassis.castShadow = true;
     group.add(chassis);
 
     const cabin = new THREE.Mesh(
-      new THREE.BoxGeometry(1.62, 0.62, 2.15),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.4 }),
+      new THREE.BoxGeometry(1.64, 0.62, 2.2),
+      this.materials.glassMaterial,
     );
     cabin.position.set(0, 1.24, -0.15);
     cabin.castShadow = true;
     group.add(cabin);
 
-    const taxiSign = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.24), headlightMat);
-    taxiSign.position.set(0, 1.62, 0.1);
+    const taxiSign = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, 0.26), this.materials.neonCyanMat);
+    taxiSign.position.set(0, 1.63, 0.1);
     group.add(taxiSign);
 
+    const lightBar = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.1, 0.08), taillightMat);
+    lightBar.position.set(0, 0.72, -2.09);
+    group.add(lightBar);
+
     [-0.65, 0.65].forEach((lx) => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.08), headlightMat);
-      hl.position.set(lx, 0.68, 2.06);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.08), taillightMat);
-      tl.position.set(lx, 0.68, -2.06);
-      group.add(hl, tl);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), headlightMat);
+      hl.position.set(lx, 0.68, 2.09);
+      group.add(hl);
     });
 
     addWheel(-0.9, 0.32, 1.28, 0.88);

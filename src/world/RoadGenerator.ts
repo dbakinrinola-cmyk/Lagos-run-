@@ -18,25 +18,36 @@ export class RoadGenerator {
   private chunks: RoadChunk[] = [];
   private sidewalkMat: THREE.MeshStandardMaterial;
   private outerGroundMat: THREE.MeshStandardMaterial;
-  private waterMat: THREE.MeshStandardMaterial;
+  private waterMat: THREE.MeshPhysicalMaterial;
+
+  // Instanced glowing solar road studs ("cat's eyes") along lane dividers
+  private roadStuds: THREE.InstancedMesh;
+  private studZ: number[] = [];
+  private studX: number[] = [];
+  private readonly studCount = 96;
+  private readonly dummy = new THREE.Object3D();
 
   constructor(parent: THREE.Group, materials: MaterialLibrary) {
-    this.sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 });
-    this.outerGroundMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.95 });
-    this.waterMat = new THREE.MeshStandardMaterial({
-      color: 0x0284c7,
-      roughness: 0.18,
-      metalness: 0.35,
-    });
+    this.sidewalkMat = materials.sidewalkMaterial;
+    this.outerGroundMat = materials.outerGroundMaterial;
+    this.waterMat = materials.waterMaterial;
 
     const roadGeo = new THREE.PlaneGeometry(9.2, RoadGenerator.CHUNK_LENGTH);
     roadGeo.rotateX(-Math.PI / 2);
 
-    const sidewalkGeo = new THREE.BoxGeometry(3.2, 0.24, RoadGenerator.CHUNK_LENGTH);
-    const kerbGeo = new THREE.BoxGeometry(0.28, 0.28, RoadGenerator.CHUNK_LENGTH);
-    const kerbMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 });
+    const sidewalkGeo = new THREE.BoxGeometry(3.4, 0.26, RoadGenerator.CHUNK_LENGTH);
+    const kerbGeo = new THREE.BoxGeometry(0.3, 0.3, RoadGenerator.CHUNK_LENGTH);
+    const kerbMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+    const kerbShadowMat = new THREE.MeshBasicMaterial({
+      color: 0x050814,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    const kerbShadowGeo = new THREE.PlaneGeometry(0.65, RoadGenerator.CHUNK_LENGTH);
+    kerbShadowGeo.rotateX(-Math.PI / 2);
 
-    const outerGeo = new THREE.PlaneGeometry(96, RoadGenerator.CHUNK_LENGTH);
+    const outerGeo = new THREE.PlaneGeometry(110, RoadGenerator.CHUNK_LENGTH);
     outerGeo.rotateX(-Math.PI / 2);
 
     const railWoodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
@@ -44,10 +55,10 @@ export class RoadGenerator {
     const sleeperGeo = new THREE.BoxGeometry(9.4, 0.06, 0.32);
     const railGeo = new THREE.BoxGeometry(9.6, 0.07, 0.12);
 
-    const waterGeo = new THREE.PlaneGeometry(90, RoadGenerator.CHUNK_LENGTH);
+    const waterGeo = new THREE.PlaneGeometry(96, RoadGenerator.CHUNK_LENGTH);
     waterGeo.rotateX(-Math.PI / 2);
-    const parapetGeo = new THREE.BoxGeometry(0.35, 0.95, RoadGenerator.CHUNK_LENGTH);
-    const parapetMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+    const parapetGeo = new THREE.BoxGeometry(0.38, 1.0, RoadGenerator.CHUNK_LENGTH);
+    const parapetMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
 
     for (let i = 0; i < RoadGenerator.CHUNK_COUNT; i++) {
       const group = new THREE.Group();
@@ -60,23 +71,29 @@ export class RoadGenerator {
       group.add(road);
 
       const sidewalkLeft = new THREE.Mesh(sidewalkGeo, this.sidewalkMat);
-      sidewalkLeft.position.set(-6.2, 0.12, 0);
+      sidewalkLeft.position.set(-6.3, 0.13, 0);
       sidewalkLeft.receiveShadow = true;
       group.add(sidewalkLeft);
 
       const sidewalkRight = new THREE.Mesh(sidewalkGeo, this.sidewalkMat);
-      sidewalkRight.position.set(6.2, 0.12, 0);
+      sidewalkRight.position.set(6.3, 0.13, 0);
       sidewalkRight.receiveShadow = true;
       group.add(sidewalkRight);
 
       const kerbL = new THREE.Mesh(kerbGeo, kerbMat);
-      kerbL.position.set(-4.65, 0.14, 0);
+      kerbL.position.set(-4.65, 0.15, 0);
       const kerbR = new THREE.Mesh(kerbGeo, kerbMat);
-      kerbR.position.set(4.65, 0.14, 0);
-      group.add(kerbL, kerbR);
+      kerbR.position.set(4.65, 0.15, 0);
+
+      // Curb ambient occlusion contact strip on road edge
+      const aoL = new THREE.Mesh(kerbShadowGeo, kerbShadowMat);
+      aoL.position.set(-4.35, 0.015, 0);
+      const aoR = new THREE.Mesh(kerbShadowGeo, kerbShadowMat);
+      aoR.position.set(4.35, 0.015, 0);
+      group.add(kerbL, kerbR, aoL, aoR);
 
       const groundOuter = new THREE.Mesh(outerGeo, this.outerGroundMat);
-      groundOuter.position.y = -0.08;
+      groundOuter.position.y = -0.09;
       groundOuter.receiveShadow = true;
       group.add(groundOuter);
 
@@ -95,18 +112,22 @@ export class RoadGenerator {
       railwayGroup.add(rail1, rail2);
       group.add(railwayGroup);
 
-      // Bridge water & parapets (shown in Lekki / Eko Atlantic)
+      // Bridge lagoon water & futuristic glowing bridge rail strips (Lekki / Eko Atlantic)
       const waterGroup = new THREE.Group();
       waterGroup.visible = false;
       const waterLeft = new THREE.Mesh(waterGeo, this.waterMat);
-      waterLeft.position.set(-53, -1.8, 0);
+      waterLeft.position.set(-55, -1.8, 0);
       const waterRight = new THREE.Mesh(waterGeo, this.waterMat);
-      waterRight.position.set(53, -1.8, 0);
+      waterRight.position.set(55, -1.8, 0);
       const parapetL = new THREE.Mesh(parapetGeo, parapetMat);
-      parapetL.position.set(-7.6, 0.6, 0);
+      parapetL.position.set(-7.7, 0.62, 0);
       const parapetR = new THREE.Mesh(parapetGeo, parapetMat);
-      parapetR.position.set(7.6, 0.6, 0);
-      waterGroup.add(waterLeft, waterRight, parapetL, parapetR);
+      parapetR.position.set(7.7, 0.62, 0);
+      const railGlowL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, RoadGenerator.CHUNK_LENGTH), materials.neonCyanMat);
+      railGlowL.position.set(-7.5, 1.1, 0);
+      const railGlowR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, RoadGenerator.CHUNK_LENGTH), materials.neonCyanMat);
+      railGlowR.position.set(7.5, 1.1, 0);
+      waterGroup.add(waterLeft, waterRight, parapetL, parapetR, railGlowL, railGlowR);
       group.add(waterGroup);
 
       parent.add(group);
@@ -120,12 +141,41 @@ export class RoadGenerator {
         waterGroup,
       });
     }
+
+    // Build InstancedMesh glowing solar cat's-eye studs along the two lane dividers
+    const studGeo = new THREE.BoxGeometry(0.16, 0.05, 0.24);
+    const studMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.roadStuds = new THREE.InstancedMesh(studGeo, studMat, this.studCount);
+    const amber = new THREE.Color(0xfbbf24);
+    const cyan = new THREE.Color(0x22d3ee);
+    for (let i = 0; i < this.studCount; i++) {
+      const divider = i % 2 === 0 ? -1.3 : 1.3;
+      const row = Math.floor(i / 2);
+      const z = 12 - row * 4;
+      this.studX.push(divider);
+      this.studZ.push(z);
+      this.dummy.position.set(divider, 0.025, z);
+      this.dummy.updateMatrix();
+      this.roadStuds.setMatrixAt(i, this.dummy.matrix);
+      this.roadStuds.setColorAt(i, row % 4 === 0 ? cyan : amber);
+    }
+    this.roadStuds.instanceMatrix.needsUpdate = true;
+    if (this.roadStuds.instanceColor) {
+      this.roadStuds.instanceColor.needsUpdate = true;
+    }
+    this.roadStuds.frustumCulled = false;
+    parent.add(this.roadStuds);
   }
 
   public update(deltaZ: number, spec: DistrictSpec): { recycledChunk: RoadChunk | null } {
     this.sidewalkMat.color.lerp(new THREE.Color(spec.sidewalkColor), 0.08);
-    const targetGround = spec.hasBridgeWater ? 0x0369a1 : 0x4d7c0f;
+    const targetGround = spec.hasBridgeWater ? 0x0369a1 : 0x3f6212;
     this.outerGroundMat.color.lerp(new THREE.Color(targetGround), 0.08);
+
+    // Animate lagoon water wave bump offset subtly
+    if (this.waterMat.bumpMap) {
+      this.waterMat.bumpMap.offset.y = (this.waterMat.bumpMap.offset.y + deltaZ * 0.015) % 1;
+    }
 
     let recycledChunk: RoadChunk | null = null;
     const minZ = Math.min(...this.chunks.map((c) => c.z));
@@ -142,6 +192,18 @@ export class RoadGenerator {
       chunk.group.position.z = chunk.z;
     }
 
+    const totalStudSpan = (this.studCount / 2) * 4;
+    for (let i = 0; i < this.studCount; i++) {
+      this.studZ[i] += deltaZ;
+      if (this.studZ[i] > 14) {
+        this.studZ[i] -= totalStudSpan;
+      }
+      this.dummy.position.set(this.studX[i], 0.025, this.studZ[i]);
+      this.dummy.updateMatrix();
+      this.roadStuds.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.roadStuds.instanceMatrix.needsUpdate = true;
+
     return { recycledChunk };
   }
 
@@ -155,5 +217,13 @@ export class RoadGenerator {
       c.waterGroup.visible = Boolean(spec.hasBridgeWater);
       c.groundOuter.visible = !spec.hasBridgeWater;
     }
+    for (let i = 0; i < this.studCount; i++) {
+      const row = Math.floor(i / 2);
+      this.studZ[i] = 12 - row * 4;
+      this.dummy.position.set(this.studX[i], 0.025, this.studZ[i]);
+      this.dummy.updateMatrix();
+      this.roadStuds.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.roadStuds.instanceMatrix.needsUpdate = true;
   }
 }

@@ -8,9 +8,9 @@ export type InputAction =
 
 export class InputManager {
   private listeners = new Set<(action: InputAction) => void>();
+  private activeTouchId: number | null = null;
   private touchStartX = 0;
   private touchStartY = 0;
-  private touchActive = false;
   private swipeHandled = false;
   private lastTapTime = 0;
 
@@ -19,17 +19,19 @@ export class InputManager {
   private pointerStartY = 0;
   private pointerHandled = false;
 
-  private readonly swipeThreshold = 26;
+  private readonly swipeThreshold = 22;
   private targetElement: HTMLElement | null = null;
 
   public attach(element: HTMLElement): void {
     this.detach();
     this.targetElement = element;
+    element.style.touchAction = 'none';
 
     window.addEventListener('keydown', this.handleKeyDown);
     element.addEventListener('touchstart', this.handleTouchStart, { passive: true });
     element.addEventListener('touchmove', this.handleTouchMove, { passive: false });
     element.addEventListener('touchend', this.handleTouchEnd, { passive: true });
+    element.addEventListener('touchcancel', this.handleTouchEnd, { passive: true });
     element.addEventListener('mousedown', this.handleMouseDown);
     window.addEventListener('mousemove', this.handleMouseMove);
     window.addEventListener('mouseup', this.handleMouseUp);
@@ -43,6 +45,7 @@ export class InputManager {
       this.targetElement.removeEventListener('touchstart', this.handleTouchStart);
       this.targetElement.removeEventListener('touchmove', this.handleTouchMove);
       this.targetElement.removeEventListener('touchend', this.handleTouchEnd);
+      this.targetElement.removeEventListener('touchcancel', this.handleTouchEnd);
       this.targetElement.removeEventListener('mousedown', this.handleMouseDown);
       this.targetElement = null;
     }
@@ -96,17 +99,27 @@ export class InputManager {
   };
 
   private handleTouchStart = (e: TouchEvent): void => {
-    if (e.touches.length === 0) return;
-    const t = e.touches[0];
+    if (this.activeTouchId !== null || e.changedTouches.length === 0) return;
+    const t = e.changedTouches[0];
+    this.activeTouchId = t.identifier;
     this.touchStartX = t.clientX;
     this.touchStartY = t.clientY;
-    this.touchActive = true;
     this.swipeHandled = false;
   };
 
+  private findActiveTouch(list: TouchList): Touch | null {
+    if (this.activeTouchId === null) return null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].identifier === this.activeTouchId) {
+        return list[i];
+      }
+    }
+    return null;
+  }
+
   private handleTouchMove = (e: TouchEvent): void => {
-    if (!this.touchActive || this.swipeHandled || e.touches.length === 0) return;
-    const t = e.touches[0];
+    const t = this.findActiveTouch(e.touches);
+    if (!t || this.swipeHandled) return;
     const dx = t.clientX - this.touchStartX;
     const dy = t.clientY - this.touchStartY;
 
@@ -123,8 +136,11 @@ export class InputManager {
     }
   };
 
-  private handleTouchEnd = (): void => {
-    if (this.touchActive && !this.swipeHandled) {
+  private handleTouchEnd = (e: TouchEvent): void => {
+    const ended = this.findActiveTouch(e.changedTouches);
+    if (!ended) return;
+
+    if (!this.swipeHandled) {
       const now = performance.now();
       if (now - this.lastTapTime < 280) {
         this.trigger('special');
@@ -133,7 +149,7 @@ export class InputManager {
         this.lastTapTime = now;
       }
     }
-    this.touchActive = false;
+    this.activeTouchId = null;
     this.swipeHandled = false;
   };
 
