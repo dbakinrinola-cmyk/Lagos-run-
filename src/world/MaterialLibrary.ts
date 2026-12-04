@@ -9,6 +9,11 @@ export class MaterialLibrary {
   public sidewalkMaterial!: THREE.MeshStandardMaterial;
   public outerGroundMaterial!: THREE.MeshStandardMaterial;
   public danfoSideMaterial!: THREE.MeshPhysicalMaterial;
+  public busSideMaterials: THREE.MeshPhysicalMaterial[] = [];
+  public busEndMaterial!: THREE.MeshPhysicalMaterial;
+  public busRoofMaterial!: THREE.MeshPhysicalMaterial;
+  public busUnderbodyMaterial!: THREE.MeshStandardMaterial;
+  public windshieldGlassMaterial!: THREE.MeshPhysicalMaterial;
   public kekeSideMaterial!: THREE.MeshPhysicalMaterial;
   public billboardTextures: THREE.CanvasTexture[] = [];
   public billboardMaterials: THREE.MeshStandardMaterial[] = [];
@@ -23,6 +28,8 @@ export class MaterialLibrary {
   public neonAmberMat!: THREE.MeshStandardMaterial;
   public neonEmeraldMat!: THREE.MeshStandardMaterial;
   public waterMaterial!: THREE.MeshPhysicalMaterial;
+  public ankaraMaterials: THREE.MeshStandardMaterial[] = [];
+  public crosswalkMaterial!: THREE.MeshStandardMaterial;
 
   constructor(maxAnisotropy: number) {
     this.maxAnisotropy = maxAnisotropy;
@@ -189,40 +196,188 @@ export class MaterialLibrary {
       new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.94, metalness: 0.02 }),
     );
 
-    // 2. Danfo Bus Yellow + Twin Black Stripe Texture (Clearcoat Metallic Paint)
-    const danfoCanvas = document.createElement('canvas');
-    danfoCanvas.width = 256;
-    danfoCanvas.height = 256;
-    const dctx = danfoCanvas.getContext('2d')!;
-    dctx.fillStyle = '#facc15';
-    dctx.fillRect(0, 0, 256, 256);
-    // Subtle lower panel AO shade
-    const dAo = dctx.createLinearGradient(0, 180, 0, 256);
-    dAo.addColorStop(0, 'rgba(0,0,0,0)');
-    dAo.addColorStop(1, 'rgba(15,23,42,0.28)');
-    dctx.fillStyle = dAo;
-    dctx.fillRect(0, 180, 256, 76);
-    // Twin black Lagos stripes
-    dctx.fillStyle = '#0f172a';
-    dctx.fillRect(0, 148, 256, 16);
-    dctx.fillRect(0, 174, 256, 10);
-    // Side windows with sky glint
-    for (let wx = 18; wx < 220; wx += 56) {
-      dctx.fillStyle = '#0f172a';
-      dctx.fillRect(wx - 2, 42, 46, 76);
-      dctx.fillStyle = '#1e293b';
-      dctx.fillRect(wx, 44, 42, 72);
-      dctx.fillStyle = '#fde68a';
-      dctx.fillRect(wx + 4, 48, 34, 14);
-    }
-    const danfoTex = this.registerTexture(new THREE.CanvasTexture(danfoCanvas));
-    this.danfoSideMaterial = this.registerMaterial(
+    // 2. Lagos Commercial Shuttle Bus Textures (Bright Lagos Yellow + Two Bold Black Horizontal Stripes + Sliding Windows + Worn Paint & Road Dust)
+    const busRoughCanvas = document.createElement('canvas');
+    busRoughCanvas.width = 512;
+    busRoughCanvas.height = 256;
+    const brCtx = busRoughCanvas.getContext('2d')!;
+    brCtx.fillStyle = '#525252'; // Satin painted upper body (~0.32 roughness)
+    brCtx.fillRect(0, 0, 512, 256);
+    const dustRoughGrad = brCtx.createLinearGradient(0, 175, 0, 256);
+    dustRoughGrad.addColorStop(0, 'rgba(82,82,82,0)');
+    dustRoughGrad.addColorStop(1, '#e0e0e0'); // Matte road dust near lower sill
+    brCtx.fillStyle = dustRoughGrad;
+    brCtx.fillRect(0, 175, 512, 81);
+    const busRoughTex = this.registerTexture(new THREE.CanvasTexture(busRoughCanvas), false);
+
+    const busLiveries = [
+      { yellow: '#facc15', route: 'OSHODI - CMS', fleet: 'LG-418', wearSeed: 1, windowCount: 4 },
+      { yellow: '#f5c518', route: 'IKEJA - YABA', fleet: 'LA-702', wearSeed: 2, windowCount: 5 },
+      { yellow: '#fbbf24', route: 'LEKKI - VI', fleet: 'EK-209', wearSeed: 3, windowCount: 6 },
+    ];
+
+    busLiveries.forEach((liv) => {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 256;
+      const ctx = c.getContext('2d')!;
+
+      // Bright Lagos commercial yellow base
+      ctx.fillStyle = liv.yellow;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Subtle sun-faded upper highlight & slightly worn paint patches
+      const sunGrad = ctx.createLinearGradient(0, 0, 0, 90);
+      sunGrad.addColorStop(0, 'rgba(255, 251, 214, 0.25)');
+      sunGrad.addColorStop(1, 'rgba(255, 251, 214, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, 512, 90);
+
+      // Faint vertical body panel seams
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.22)';
+      for (let px = 88; px < 480; px += 96) {
+        ctx.fillRect(px, 24, 2, 210);
+      }
+
+      // Two bold black horizontal stripes running end-to-end along the side
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 140, 512, 18); // Upper bold black stripe
+      ctx.fillRect(0, 170, 512, 14); // Lower bold black stripe
+
+      // Slightly worn paint scuffs along edges and stripes
+      ctx.fillStyle = 'rgba(234, 179, 8, 0.35)';
+      for (let s = 0; s < 16; s++) {
+        const sx = ((s * 67 + liv.wearSeed * 43) % 480) + 12;
+        const sy = 140 + ((s * 13) % 42);
+        ctx.fillRect(sx, sy, 6 + (s % 7), 2);
+      }
+      ctx.fillStyle = 'rgba(146, 64, 14, 0.28)';
+      for (let s = 0; s < 14; s++) {
+        const sx = ((s * 83 + liv.wearSeed * 29) % 490) + 8;
+        const sy = 192 + ((s * 11) % 45);
+        ctx.fillRect(sx, sy, 8 + (s % 10), 3);
+      }
+
+      // Rectangular sliding passenger windows across upper side beltline
+      const padX = 24;
+      const spanW = 512 - padX * 2;
+      const gap = 10;
+      const winW = (spanW - gap * (liv.windowCount - 1)) / liv.windowCount;
+      for (let i = 0; i < liv.windowCount; i++) {
+        const wx = padX + i * (winW + gap);
+        const wy = 32;
+        const wh = 86;
+
+        // Black rubber weatherstripping gasket
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(wx - 3, wy - 3, winW + 6, wh + 6);
+
+        // Dark tinted passenger window cavity
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(wx, wy, winW, wh);
+
+        // Sliding window vertical aluminum sash divider
+        const midX = wx + winW * 0.5;
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(midX - 2, wy, 4, wh);
+
+        // Subtle sky reflection across left/right sliding glass panes
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.26)';
+        ctx.fillRect(wx + 3, wy + 4, winW * 0.44, 24);
+        ctx.fillStyle = 'rgba(253, 230, 138, 0.2)';
+        ctx.fillRect(midX + 4, wy + 8, winW * 0.42, 20);
+      }
+
+      // Lagos commercial route & fleet stencil
+      ctx.fillStyle = '#090d16';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(liv.route, 26, 204);
+      ctx.textAlign = 'right';
+      ctx.fillText(liv.fleet, 486, 204);
+
+      // Realistic road dust & wheel-splash weathering along lower body skirt
+      const dustGrad = ctx.createLinearGradient(0, 186, 0, 256);
+      dustGrad.addColorStop(0, 'rgba(120, 82, 48, 0)');
+      dustGrad.addColorStop(0.55, 'rgba(120, 82, 48, 0.28)');
+      dustGrad.addColorStop(1, 'rgba(68, 52, 38, 0.58)');
+      ctx.fillStyle = dustGrad;
+      ctx.fillRect(0, 186, 512, 70);
+
+      for (let d = 0; d < 45; d++) {
+        const dx = ((d * 59 + liv.wearSeed * 37) % 500) + 6;
+        const dy = 212 + ((d * 17) % 40);
+        ctx.fillStyle = d % 2 === 0 ? 'rgba(92, 68, 44, 0.35)' : 'rgba(161, 132, 96, 0.28)';
+        ctx.fillRect(dx, dy, 4 + (d % 6), 2 + (d % 3));
+      }
+
+      const sideTex = this.registerTexture(new THREE.CanvasTexture(c), true);
+      const sideMat = this.registerMaterial(
+        new THREE.MeshPhysicalMaterial({
+          map: sideTex,
+          roughnessMap: busRoughTex,
+          roughness: 0.52,
+          metalness: 0.16,
+          clearcoat: 0.68,
+          clearcoatRoughness: 0.24,
+        }),
+      );
+      this.busSideMaterials.push(sideMat);
+    });
+    this.danfoSideMaterial = this.busSideMaterials[0];
+
+    // Clean Lagos yellow front/rear body texture (with twin black corner wrap stripes + lower dust, no side windows)
+    const endCanvas = document.createElement('canvas');
+    endCanvas.width = 256;
+    endCanvas.height = 256;
+    const ectx = endCanvas.getContext('2d')!;
+    ectx.fillStyle = '#facc15';
+    ectx.fillRect(0, 0, 256, 256);
+    ectx.fillStyle = '#090d16';
+    ectx.fillRect(0, 146, 256, 16);
+    ectx.fillRect(0, 174, 256, 12);
+    const endDust = ectx.createLinearGradient(0, 188, 0, 256);
+    endDust.addColorStop(0, 'rgba(92, 68, 44, 0)');
+    endDust.addColorStop(1, 'rgba(68, 52, 38, 0.56)');
+    ectx.fillStyle = endDust;
+    ectx.fillRect(0, 188, 256, 68);
+    const endTex = this.registerTexture(new THREE.CanvasTexture(endCanvas), true);
+
+    this.busEndMaterial = this.registerMaterial(
       new THREE.MeshPhysicalMaterial({
-        map: danfoTex,
-        roughness: 0.28,
-        metalness: 0.22,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.14,
+        map: endTex,
+        roughness: 0.42,
+        metalness: 0.16,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.22,
+      }),
+    );
+
+    this.busRoofMaterial = this.registerMaterial(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xfde047,
+        roughness: 0.48,
+        metalness: 0.1,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.3,
+      }),
+    );
+
+    this.busUnderbodyMaterial = this.registerMaterial(
+      new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92, metalness: 0.1 }),
+    );
+
+    // Semi-transparent reflective front windshield so driver silhouette inside cab is clearly visible
+    this.windshieldGlassMaterial = this.registerMaterial(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        roughness: 0.08,
+        metalness: 0.12,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        transparent: true,
+        opacity: 0.44,
+        envMapIntensity: 1.6,
       }),
     );
 
@@ -483,6 +638,69 @@ export class MaterialLibrary {
         );
       }
     }
+
+    // 9. Everyday Nigerian Ankara & Adire Textile Materials + Zebra Crosswalk Decal
+    const ankaraPalettes = [
+      { bg: '#b45309', accent1: '#fef08a', accent2: '#0f172a' },
+      { bg: '#0f766e', accent1: '#fbbf24', accent2: '#f8fafc' },
+      { bg: '#9f1239', accent1: '#fde047', accent2: '#1e293b' },
+      { bg: '#1d4ed8', accent1: '#38bdf8', accent2: '#fef9c3' },
+    ];
+    ankaraPalettes.forEach((pal) => {
+      const ac = document.createElement('canvas');
+      ac.width = 128;
+      ac.height = 128;
+      const actx = ac.getContext('2d')!;
+      actx.fillStyle = pal.bg;
+      actx.fillRect(0, 0, 128, 128);
+      for (let y = 0; y < 128; y += 32) {
+        for (let x = 0; x < 128; x += 32) {
+          actx.strokeStyle = pal.accent1;
+          actx.lineWidth = 3;
+          actx.beginPath();
+          actx.arc(x + 16, y + 16, 11, 0, Math.PI * 2);
+          actx.stroke();
+          actx.fillStyle = pal.accent2;
+          actx.beginPath();
+          actx.moveTo(x + 16, y + 8);
+          actx.lineTo(x + 24, y + 16);
+          actx.lineTo(x + 16, y + 24);
+          actx.lineTo(x + 8, y + 16);
+          actx.closePath();
+          actx.fill();
+        }
+      }
+      const atex = this.registerTexture(new THREE.CanvasTexture(ac), true);
+      atex.wrapS = THREE.RepeatWrapping;
+      atex.wrapT = THREE.RepeatWrapping;
+      this.ankaraMaterials.push(
+        this.registerMaterial(
+          new THREE.MeshStandardMaterial({ map: atex, roughness: 0.78, metalness: 0.04 }),
+        ),
+      );
+    });
+
+    const cwCanvas = document.createElement('canvas');
+    cwCanvas.width = 256;
+    cwCanvas.height = 128;
+    const cwCtx = cwCanvas.getContext('2d')!;
+    cwCtx.clearRect(0, 0, 256, 128);
+    cwCtx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+    for (let x = 12; x < 248; x += 42) {
+      cwCtx.fillRect(x, 10, 24, 108);
+    }
+    const cwTex = this.registerTexture(new THREE.CanvasTexture(cwCanvas), true);
+    this.crosswalkMaterial = this.registerMaterial(
+      new THREE.MeshStandardMaterial({
+        map: cwTex,
+        transparent: true,
+        roughness: 0.85,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
   }
 
   public dispose(): void {

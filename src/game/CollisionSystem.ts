@@ -1,4 +1,3 @@
-import { LANE_POSITIONS } from '../game/GameState';
 import { Physics } from './Physics';
 import { Player } from '../player/Player';
 import { ActiveObstacle, ObstacleManager } from '../world/ObstacleManager';
@@ -28,7 +27,7 @@ export class CollisionSystem {
 
       // Check near miss when passing alongside a vehicle safely
       if (!v.nearMissAwarded && v.z > -1.2 && v.z < 1.2) {
-        const vx = LANE_POSITIONS[v.lane];
+        const vx = v.x;
         const lateralDist = Math.abs(playerX - vx) - v.width * 0.5;
         if (lateralDist > 0.05 && lateralDist < 1.55 && pBox.maxY < vBox.maxY + 0.5) {
           v.nearMissAwarded = true;

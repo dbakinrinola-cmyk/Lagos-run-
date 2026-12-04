@@ -18,8 +18,6 @@ interface SceneryCluster {
   bridgeArch: THREE.Group;
   cableTowers: THREE.Group;
   stadiumTower: THREE.Group;
-  pedestrianLeft: THREE.Group;
-  pedestrianRight: THREE.Group;
   billboard: THREE.Mesh;
   palmLeft: THREE.Group;
   palmRight: THREE.Group;
@@ -99,10 +97,7 @@ export class EnvironmentGenerator {
 
   public setQuality(q: GraphicsQuality): void {
     this.quality = q;
-    this.clusters.forEach((c, idx) => {
-      const showDetail = q !== 'low' || idx % 2 === 0;
-      c.pedestrianLeft.visible = showDetail;
-      c.pedestrianRight.visible = showDetail;
+    this.clusters.forEach((c) => {
       c.poleLeft.visible = q !== 'low';
       c.poleRight.visible = q !== 'low';
     });
@@ -183,32 +178,6 @@ export class EnvironmentGenerator {
     wire.position.set(0, 5.65, -this.spacing / 2);
     g.add(wire);
 
-    return g;
-  }
-
-  private createPedestrian(shirtColor: number): THREE.Group {
-    const g = new THREE.Group();
-    const legs = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.13, 0.38, 4, 8),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 }),
-    );
-    legs.position.y = 0.36;
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.18, 0.42, 4, 10),
-      new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.65 }),
-    );
-    body.position.y = 0.96;
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 10, 10),
-      new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.68 }),
-    );
-    head.position.y = 1.48;
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.165, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 }),
-    );
-    hair.position.y = 1.5;
-    g.add(legs, body, head, hair);
     return g;
   }
 
@@ -305,13 +274,6 @@ export class EnvironmentGenerator {
     poleRight.position.set(7.4, 0.22, 0);
     group.add(poleLeft, poleRight);
 
-    // Safe background pedestrians on sidewalks
-    const pedestrianLeft = this.createPedestrian(index % 2 === 0 ? 0xf59e0b : 0x3b82f6);
-    pedestrianLeft.position.set(-6.45, 0.26, 3);
-    const pedestrianRight = this.createPedestrian(index % 2 === 0 ? 0xec4899 : 0x10b981);
-    pedestrianRight.position.set(6.45, 0.26, -4);
-    group.add(pedestrianLeft, pedestrianRight);
-
     // Lagos Overhead Pedestrian / Skyrail Bridge (Oshodi / Ikeja)
     const bridgeArch = new THREE.Group();
     const deck = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.15, 3.2), this.bridgeMat);
@@ -404,8 +366,6 @@ export class EnvironmentGenerator {
       bridgeArch,
       cableTowers,
       stadiumTower,
-      pedestrianLeft,
-      pedestrianRight,
       billboard,
       palmLeft,
       palmRight,
@@ -460,10 +420,6 @@ export class EnvironmentGenerator {
 
     cluster.palmLeft.visible = !spec.hasBridgeWater || Boolean(spec.hasFuturisticTowers);
     cluster.palmRight.visible = !spec.hasBridgeWater || Boolean(spec.hasFuturisticTowers);
-
-    const showPed = (this.quality !== 'low' || idx % 2 === 0) && !spec.hasBridgeWater;
-    cluster.pedestrianLeft.visible = showPed;
-    cluster.pedestrianRight.visible = showPed;
   }
 
   public update(deltaZ: number, spec: DistrictSpec, elapsed: number): void {
@@ -478,11 +434,7 @@ export class EnvironmentGenerator {
       }
       cluster.group.position.z = cluster.z;
 
-      // Subtle sidewalk pedestrian motion + tropical palm sway
-      if (cluster.pedestrianLeft.visible) {
-        cluster.pedestrianLeft.position.y = 0.26 + Math.abs(Math.sin(elapsed * 4 + i)) * 0.06;
-        cluster.pedestrianRight.position.y = 0.26 + Math.abs(Math.cos(elapsed * 4 + i)) * 0.06;
-      }
+      // Tropical palm sway
       if (cluster.palmLeft.visible) {
         const sway = Math.sin(elapsed * 1.5 + i) * 0.03;
         cluster.palmLeft.rotation.z = sway;

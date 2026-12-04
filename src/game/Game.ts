@@ -379,6 +379,7 @@ export class Game {
 
     if (this.phase === GamePhase.MENU) {
       this.player.update(dt, false, 0, false, false);
+      this.world.crowd.update(0, dt, elapsed, this.world.districts.getCurrentSpec(), 0);
       this.composer.setMotionBlur(0);
       this.camera.rotation.z = 0;
 
@@ -441,6 +442,7 @@ export class Game {
       elapsed,
       this.scene,
       isPlaying,
+      this.player.controller.x,
     );
 
     if (districtChanged && isPlaying) {

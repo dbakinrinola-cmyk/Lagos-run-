@@ -5,6 +5,7 @@ import { SaveManager } from '../game/SaveManager';
 import { CollectibleManager } from './CollectibleManager';
 import { DistrictManager } from './DistrictManager';
 import { EnvironmentGenerator } from './EnvironmentGenerator';
+import { LagosCrowdManager } from './LagosCrowdManager';
 import { MaterialLibrary } from './MaterialLibrary';
 import { ObstacleKind, ObstacleManager } from './ObstacleManager';
 import { RoadGenerator } from './RoadGenerator';
@@ -24,6 +25,7 @@ export class WorldManager {
   public readonly traffic: TrafficManager;
   public readonly obstacles: ObstacleManager;
   public readonly collectibles: CollectibleManager;
+  public readonly crowd: LagosCrowdManager;
 
   private nextWaveDist = 28;
   private wavesSincePowerUp = 0;
@@ -42,10 +44,12 @@ export class WorldManager {
     this.traffic = new TrafficManager(this.group, this.materials);
     this.obstacles = new ObstacleManager(this.group, this.materials);
     this.collectibles = new CollectibleManager(this.group, this.materials);
+    this.crowd = new LagosCrowdManager(this.group, this.materials);
   }
 
   public setQuality(q: GraphicsQuality): void {
     this.environment.setQuality(q);
+    this.crowd.setQuality(q);
   }
 
   public reset(startDistrict: DistrictId, scene: THREE.Scene): DistrictSpec {
@@ -57,6 +61,7 @@ export class WorldManager {
     this.traffic.reset();
     this.obstacles.reset();
     this.collectibles.reset();
+    this.crowd.reset(spec);
     this.nextWaveDist = 26;
     this.wavesSincePowerUp = 0;
     return spec;
@@ -69,10 +74,12 @@ export class WorldManager {
     elapsed: number,
     scene: THREE.Scene,
     isPlaying: boolean,
+    playerX = 0,
   ): { districtChanged: boolean; spec: DistrictSpec } {
     const deltaZ = isPlaying ? worldSpeed * dt : 0;
     const { changed, spec } = this.districts.update(totalDistance, dt, scene);
     this.sky.update(dt, elapsed, spec, scene);
+    this.crowd.update(deltaZ, dt, elapsed, spec, playerX);
 
     if (isPlaying) {
       this.road.update(deltaZ, spec);
@@ -104,10 +111,20 @@ export class WorldManager {
     const pickVehicle = (): VehicleType => {
       const r = Math.random();
       if (r < movingChance) {
-        const movers: VehicleType[] = ['danfo_moving', 'keke', 'car', 'motorcycle'];
+        const movers: VehicleType[] = [
+          'danfo_moving',
+          'danfo_korope',
+          'shuttle_coaster',
+          'keke',
+          'car',
+          'motorcycle',
+        ];
         return movers[Math.floor(Math.random() * movers.length)];
       }
-      return Math.random() < 0.55 ? 'danfo_parked' : 'keke';
+      const slowRoll = Math.random();
+      if (slowRoll < 0.45) return 'danfo_parked';
+      if (slowRoll < 0.72) return 'danfo_korope';
+      return 'keke';
     };
 
     const spec = this.districts.getCurrentSpec();
@@ -120,7 +137,7 @@ export class WorldManager {
     };
 
     // Place main blocker in laneB
-    if (Math.random() < 0.62) {
+    if (Math.random() < 0.64) {
       this.traffic.spawn(pickVehicle(), laneB, spawnZ, 0.85 + complexity * 0.35);
     } else {
       const kind: ObstacleKind = Math.random() < 0.4 ? 'market_stall' : pickJumpable();
@@ -132,20 +149,27 @@ export class WorldManager {
 
     // Place second hazard in laneC based on difficulty
     if (Math.random() < 0.45 + complexity * 0.4) {
-      if (Math.random() < 0.48) {
-        this.traffic.spawn(pickVehicle(), laneC, spawnZ - 3, 0.85 + complexity * 0.35);
+      if (Math.random() < 0.5) {
+        this.traffic.spawn(pickVehicle(), laneC, spawnZ - 4, 0.85 + complexity * 0.35);
       } else {
         const kind: ObstacleKind = Math.random() < 0.45 ? 'overhead_gantry' : pickJumpable();
         this.obstacles.spawn(kind, laneC, spawnZ);
       }
     }
 
-    // Either keep freeLane open with coins OR place an overhead gantry / low barricade with jump arc coins
+    // Keep freeLane open OR place a slideable gantry / jumpable obstacle / jumpable low Korope shuttle with elevated coin arc
     const freeRoll = Math.random();
-    if (freeRoll < 0.22 && distance > 120) {
+    if (freeRoll < 0.14 && distance > 160) {
+      const korope = this.traffic.spawn('danfo_korope', freeLane, spawnZ, 0.8 + complexity * 0.2);
+      if (korope) {
+        this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3.5, 5, 1.65, 2.35);
+      } else {
+        this.collectibles.spawnCoinTrail(freeLane, spawnZ + 4, 5, 2.4, 0);
+      }
+    } else if (freeRoll < 0.30 && distance > 120) {
       this.obstacles.spawn('overhead_gantry', freeLane, spawnZ);
       this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3, 5, 2.2, 0);
-    } else if (freeRoll < 0.42 && distance > 60) {
+    } else if (freeRoll < 0.48 && distance > 60) {
       this.obstacles.spawn(pickJumpable(), freeLane, spawnZ);
       this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3.5, 5, 1.75, 1.65);
     } else {
