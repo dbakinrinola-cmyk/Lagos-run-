@@ -98,6 +98,12 @@ export class PlayerController {
     this.recoveryTimer = 0.42;
   }
 
+  public applyLateralNudge(deltaX: number): void {
+    this.x = Math.max(-2.95, Math.min(2.95, this.x + deltaX));
+    this.dodgeDir = deltaX < 0 ? -1 : 1;
+    this.dodgeTimer = 0.24;
+  }
+
   public triggerCrash(): void {
     this.isCrashed = true;
     this.isSliding = false;

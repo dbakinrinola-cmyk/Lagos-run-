@@ -17,6 +17,7 @@ export interface CharacterMaterialSet {
   neonTrim: THREE.MeshStandardMaterial;
   hardwareMetal: THREE.MeshStandardMaterial;
   packFabric: THREE.MeshStandardMaterial;
+  lastmaVest?: THREE.MeshStandardMaterial;
 }
 
 const cachedTextures: {
@@ -207,6 +208,36 @@ function createAnkaraTrimTexture(primaryHex: number, secondaryHex: number): THRE
   return tex;
 }
 
+function createLastmaVestTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  // Hi-vis Lagos LASTMA yellow vest with maroon border & silver reflective band
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, 14, 256, 12);
+  ctx.fillRect(0, 102, 256, 12);
+
+  ctx.fillStyle = '#881337';
+  ctx.fillRect(18, 34, 220, 58);
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(20, 36, 216, 54);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 42px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('LASTMA', 128, 64);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function createCharacterMaterials(spec: CharacterSpec, forPursuer = false): CharacterMaterialSet {
   const { bump: skinBump, roughness: skinRough } = createSkinTextures();
   const hairBump = createHairBumpTexture();
@@ -337,6 +368,14 @@ export function createCharacterMaterials(spec: CharacterSpec, forPursuer = false
     bumpScale: 0.01,
   });
 
+  const lastmaVest = forPursuer
+    ? new THREE.MeshStandardMaterial({
+        map: createLastmaVestTexture(),
+        roughness: 0.42,
+        metalness: 0.14,
+      })
+    : undefined;
+
   return {
     skin,
     lip,
@@ -353,5 +392,6 @@ export function createCharacterMaterials(spec: CharacterSpec, forPursuer = false
     neonTrim,
     hardwareMetal,
     packFabric,
+    lastmaVest,
   };
 }

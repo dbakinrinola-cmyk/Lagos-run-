@@ -255,32 +255,49 @@ export class ObstacleManager {
       };
     }
 
-    // Pothole / Road Hazard
+    // Realistic Lagos Broken-Asphalt Pothole with Reflective Rainwater + Tyre Warning
     const rim = new THREE.Mesh(
-      new THREE.RingGeometry(0.65, 1.05, 14),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 }),
+      new THREE.RingGeometry(0.62, 1.08, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.96 }),
     );
     rim.rotation.x = -Math.PI / 2;
     rim.position.y = 0.025;
+    const brokenLumpMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const chunk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.24), brokenLumpMat);
+      chunk.position.set(Math.cos(a) * 0.78, 0.04, Math.sin(a) * 0.72);
+      chunk.rotation.y = a + 0.4;
+      group.add(chunk);
+    }
     const puddle = new THREE.Mesh(
-      new THREE.CircleGeometry(0.68, 14),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.4 }),
+      new THREE.CircleGeometry(0.64, 12),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x0f172a,
+        roughness: 0.08,
+        metalness: 0.35,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.06,
+      }),
     );
     puddle.rotation.x = -Math.PI / 2;
-    puddle.position.y = 0.03;
-    const warnCone = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.45, 8), orangeMat);
-    warnCone.position.set(0.85, 0.22, 0);
-    group.add(rim, puddle, warnCone);
+    puddle.position.y = 0.032;
+    const warnTyre = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.1, 6, 12), this.materials.tireMaterial);
+    warnTyre.rotation.x = Math.PI / 2 - 0.18;
+    warnTyre.position.set(-0.72, 0.14, -0.35);
+    const warnCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 8), orangeMat);
+    warnCone.position.set(0.84, 0.25, 0);
+    group.add(rim, puddle, warnTyre, warnCone);
 
     return {
       active: false,
       kind: 'pothole',
       lane: Lane.MIDDLE,
       z: -150,
-      width: 1.5,
+      width: 1.55,
       minY: 0,
-      maxY: 0.35,
-      depth: 1.4,
+      maxY: 0.38,
+      depth: 1.45,
       severity: 'minor',
       group,
     };

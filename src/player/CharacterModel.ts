@@ -411,13 +411,23 @@ export function buildCharacterRig(spec: CharacterSpec, forPursuer = false): Rigg
   hoodMesh.position.set(0, -0.03, 0.04);
   hoodBack.add(hoodMesh);
 
-  // Crossbody Sling Bag / LASMA Tactical Rig
+  // Crossbody Sling Bag / LASTMA Tactical Enforcement Rig
   let beaconLight: THREE.Mesh | undefined;
   if (forPursuer) {
     const vestL = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.42, 0.34), mats.jacketAccent);
     vestL.position.set(-0.14, -0.02, 0);
     const vestR = vestL.clone();
     vestR.position.x = 0.14;
+    const vestBackPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.24, 0.04),
+      mats.lastmaVest || mats.jacketAccent,
+    );
+    vestBackPlate.position.set(0, 0.04, 0.18);
+    const vestFrontPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.18, 0.04),
+      mats.lastmaVest || mats.jacketAccent,
+    );
+    vestFrontPlate.position.set(0, 0.03, -0.17);
     const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.075, 12), mats.jacketAccent);
     belt.position.set(0, 0.02, 0);
     belt.scale.set(1.06, 1, 0.76);
@@ -430,7 +440,7 @@ export function buildCharacterRig(spec: CharacterSpec, forPursuer = false): Rigg
     });
     beaconLight = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), beaconMat);
     beaconLight.position.set(0.24, 0.24, -0.02);
-    chest.add(vestL, vestR, beaconLight);
+    chest.add(vestL, vestR, vestBackPlate, vestFrontPlate, beaconLight);
   } else {
     // Sleek futuristic Lagos sling bag bouncing softly on slingPack bone
     const bagBody = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.13), mats.packFabric);
@@ -595,7 +605,10 @@ export function buildCharacterRig(spec: CharacterSpec, forPursuer = false): Rigg
     if (!forPursuer) brim.rotation.y = Math.PI;
     head.add(brim);
     if (forPursuer) {
-      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.055, 0.025), mats.jacketAccent);
+      const badge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.06, 0.025),
+        mats.lastmaVest || mats.jacketAccent,
+      );
       badge.position.set(0, 0.3, -0.19);
       head.add(badge);
     }

@@ -61,6 +61,7 @@ export class PedestrianPalette {
   public readonly umbrellaMats: THREE.MeshStandardMaterial[];
   public readonly shelterYellow: THREE.MeshStandardMaterial;
   public readonly shelterTeal: THREE.MeshStandardMaterial;
+  public readonly busStopSignMat: THREE.MeshStandardMaterial;
   public readonly metalMat: THREE.MeshStandardMaterial;
 
   constructor(private materials: MaterialLibrary) {
@@ -88,6 +89,7 @@ export class PedestrianPalette {
     );
     this.shelterYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45, metalness: 0.15 });
     this.shelterTeal = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5, metalness: 0.2 });
+    this.busStopSignMat = materials.busStopSignMaterial;
     this.metalMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.65 });
   }
 }
@@ -325,7 +327,7 @@ export function buildBusStopProp(palette: PedestrianPalette): THREE.Group {
 
   const signPole = new THREE.Mesh(GEO.pole, palette.metalMat);
   signPole.position.set(-1.35, 1.18, -0.25);
-  const signHead = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.08), palette.shelterTeal);
+  const signHead = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.08), palette.busStopSignMat);
   signHead.position.set(-1.35, 2.3, -0.25);
   g.add(signPole, signHead);
 

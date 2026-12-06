@@ -18,7 +18,7 @@ export const GameOver: React.FC<GameOverProps> = ({ hud }) => {
             {hud.wasNewHighScore ? 'New Personal Record' : 'Run Complete'}
           </p>
           <h2 className="font-display text-3xl font-bold text-white mt-1">
-            Caught in {hud.districtName}
+            Caught by LASTMA in {hud.districtName}
           </h2>
         </div>
 

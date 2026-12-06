@@ -142,7 +142,7 @@ export const RewardsLeaderboardModal: React.FC<RewardsLeaderboardModalProps> = (
                 </div>
               ) : (
                 save.leaderboard.map((entry, idx) => {
-                  const charName = CHARACTERS.find((c) => c.id === entry.characterId)?.name || 'Runner';
+                  const charName = CHARACTERS.find((c) => c.id === entry.characterId)?.name || 'Tunde';
                   return (
                     <div
                       key={entry.id}

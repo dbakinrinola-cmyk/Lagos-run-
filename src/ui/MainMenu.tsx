@@ -5,17 +5,14 @@ import {
   MapPin,
   Play,
   Settings,
-  ShoppingBag,
   Target,
   Trophy,
-  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { DISTRICTS } from '../game/GameState';
 import { SaveData } from '../game/SaveManager';
 import { lagosGame } from '../main';
-import { CharacterShop } from './CharacterShop';
 import { MissionsModal } from './MissionsModal';
 import { PWAInstallButton } from './PWAInstallButton';
 import { RewardsLeaderboardModal } from './RewardsLeaderboardModal';
@@ -26,7 +23,7 @@ interface MainMenuProps {
 }
 
 export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
-  const [modal, setModal] = useState<'none' | 'shop' | 'missions' | 'rewards' | 'leaderboard' | 'settings' | 'districts'>('none');
+  const [modal, setModal] = useState<'none' | 'missions' | 'rewards' | 'leaderboard' | 'settings' | 'districts'>('none');
 
   const charSpec = lagosGame.characters.getSelected();
   const startDistrict = DISTRICTS.find((d) => d.id === save.selectedStartDistrict) || DISTRICTS[0];
@@ -46,7 +43,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-6">
       {/* Top Bar: Brand, Player Level & Coins, Quick Audio + Settings */}
-      {modal !== 'shop' && (
       <header className="pointer-events-auto flex flex-wrap items-center justify-between gap-3">
         <div className="bg-slate-950/90 border border-slate-800 rounded-2xl px-4 py-2.5 shadow-xl">
           <div className="flex items-center gap-3">
@@ -101,12 +97,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
           </button>
         </div>
       </header>
-      )}
 
       {/* Center remains open so the 3D Lagos street & idling runner character are unobstructed */}
 
       {/* Bottom Dock: Runner Summary + Play CTA + Navigation */}
-      {modal !== 'shop' && (
       <footer className="pointer-events-auto w-full max-w-3xl mx-auto">
         <div className="bg-slate-950/92 border border-slate-800 rounded-3xl p-3.5 sm:p-4 shadow-2xl">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -152,24 +146,13 @@ export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
           </div>
 
           {/* Secondary Action Dock */}
-          <div className="mt-3 pt-3 border-t border-slate-800 grid grid-cols-5 gap-1.5 sm:gap-2">
-            <button
-              onClick={() => {
-                lagosGame.audio.playClick();
-                setModal('shop');
-              }}
-              className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer"
-            >
-              <Users className="w-4 h-4 text-teal-400" />
-              <span>Runners</span>
-            </button>
-
+          <div className="mt-3 pt-3 border-t border-slate-800 grid grid-cols-3 gap-2">
             <button
               onClick={() => {
                 lagosGame.audio.playClick();
                 setModal('missions');
               }}
-              className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer"
+              className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Target className="w-4 h-4 text-emerald-400" />
               <span>Missions{unclaimedMissions > 0 ? ` (${unclaimedMissions})` : ''}</span>
@@ -178,23 +161,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
             <button
               onClick={() => {
                 lagosGame.audio.playClick();
-                setModal('shop');
-              }}
-              className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer"
-            >
-              <ShoppingBag className="w-4 h-4 text-amber-400" />
-              <span>Shop</span>
-            </button>
-
-            <button
-              onClick={() => {
-                lagosGame.audio.playClick();
                 setModal('rewards');
               }}
-              className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer"
+              className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Gift className="w-4 h-4 text-rose-400" />
-              <span>{dailyReady ? 'Gift!' : 'Rewards'}</span>
+              <span>{dailyReady ? 'Daily Gift!' : 'Rewards'}</span>
             </button>
 
             <button
@@ -202,7 +174,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
                 lagosGame.audio.playClick();
                 setModal('leaderboard');
               }}
-              className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer"
+              className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Trophy className="w-4 h-4 text-amber-300" />
               <span>Ranks</span>
@@ -210,10 +182,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
           </div>
         </div>
       </footer>
-      )}
 
       {/* Modals */}
-      {modal === 'shop' && <CharacterShop save={save} onClose={() => setModal('none')} />}
       {modal === 'missions' && <MissionsModal save={save} onClose={() => setModal('none')} />}
       {(modal === 'rewards' || modal === 'leaderboard' || modal === 'districts') && (
         <RewardsLeaderboardModal

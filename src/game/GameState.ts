@@ -28,13 +28,7 @@ export type PowerUpType =
   | 'shield'
   | 'double_coins';
 
-export type CharacterId =
-  | 'tunde'
-  | 'amaka'
-  | 'chidi'
-  | 'zainab'
-  | 'kola'
-  | 'sade';
+export type CharacterId = 'tunde';
 
 export type DistrictId =
   | 'ikeja'
@@ -85,91 +79,6 @@ export const CHARACTERS: CharacterSpec[] = [
     outfitPrimary: 0x10b981,
     outfitSecondary: 0xf8fafc,
     shoeColor: 0xf97316,
-  },
-  {
-    id: 'amaka',
-    name: 'Amaka',
-    title: 'VI Street Skater',
-    neighbourhood: 'Victoria Island',
-    price: 300,
-    specialName: 'Market Gold',
-    specialDescription: 'Activates Double Coins for bonus Naira.',
-    specialPowerUp: 'double_coins',
-    skinColor: 0x7c492d,
-    hairColor: 0x1a1414,
-    hairStyle: 'bantu',
-    outfitPrimary: 0xf59e0b,
-    outfitSecondary: 0xbe123c,
-    shoeColor: 0xfacc15,
-  },
-  {
-    id: 'chidi',
-    name: 'Chidi',
-    title: 'Computer Village Wiz',
-    neighbourhood: 'Ikeja',
-    price: 750,
-    specialName: 'Tech Magnet',
-    specialDescription: 'Pulls coins from every lane automatically.',
-    specialPowerUp: 'magnet',
-    skinColor: 0x5c341f,
-    hairColor: 0x171717,
-    hairStyle: 'cap',
-    outfitPrimary: 0x2563eb,
-    outfitSecondary: 0x38bdf8,
-    shoeColor: 0x22d3ee,
-    hasGlasses: true,
-  },
-  {
-    id: 'zainab',
-    name: 'Zainab',
-    title: 'Mainland Flyer',
-    neighbourhood: 'Agege',
-    price: 1500,
-    unlockMissionRequirement: 3,
-    specialName: 'Sky Leap',
-    specialDescription: 'Activates Super Jump for massive leaps.',
-    specialPowerUp: 'super_jump',
-    skinColor: 0x8d5534,
-    hairColor: 0x0d9488,
-    hairStyle: 'hijab',
-    outfitPrimary: 0x0d9488,
-    outfitSecondary: 0xfbbf24,
-    shoeColor: 0xf8fafc,
-  },
-  {
-    id: 'kola',
-    name: 'Kola',
-    title: 'Surulere Rhythm',
-    neighbourhood: 'Surulere',
-    price: 2500,
-    specialName: 'Afrobeat Jetpack',
-    specialDescription: 'Launches sky-high over Lagos traffic.',
-    specialPowerUp: 'jetpack',
-    skinColor: 0x4b2817,
-    hairColor: 0x1c1411,
-    hairStyle: 'locs',
-    outfitPrimary: 0x15803d,
-    outfitSecondary: 0xfacc15,
-    shoeColor: 0xef4444,
-    hasGlasses: true,
-  },
-  {
-    id: 'sade',
-    name: 'Sade',
-    title: 'Eko Future Champion',
-    neighbourhood: 'Eko Atlantic',
-    price: 4000,
-    unlockDistanceRequirement: 5000,
-    specialName: 'Eko Overdrive',
-    specialDescription: 'Activates blazing Speed Boost.',
-    specialPowerUp: 'speed_boost',
-    skinColor: 0x6f4028,
-    hairColor: 0x18181b,
-    hairStyle: 'crown',
-    outfitPrimary: 0x7c3aed,
-    outfitSecondary: 0x2dd4bf,
-    shoeColor: 0xf43f5e,
-    hasVisor: true,
   },
 ];
 

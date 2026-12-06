@@ -6,11 +6,13 @@ import { GameHUD } from './ui/GameHUD';
 import { GameOver } from './ui/GameOver';
 import { MainMenu } from './ui/MainMenu';
 import { OfflineBanner } from './ui/PWAInstallButton';
+import { SplashScreen } from './ui/SplashScreen';
 
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const [hud, setHud] = useState<HUDSnapshot>(INITIAL_HUD_SNAPSHOT);
   const [save, setSave] = useState<SaveData>(() => ({ ...lagosGame.saveManager.getData() }));
+  const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
     const el = canvasMountRef.current;
@@ -22,17 +24,7 @@ export default function App() {
       setSave({ ...lagosGame.saveManager.getData() });
     });
 
-    const unlockOnce = () => {
-      lagosGame.audio.unlock();
-      if (lagosGame.getPhase() === GamePhase.MENU) {
-        lagosGame.audio.startMusic('menu');
-      }
-      window.removeEventListener('pointerdown', unlockOnce);
-    };
-    window.addEventListener('pointerdown', unlockOnce, { once: true });
-
     return () => {
-      window.removeEventListener('pointerdown', unlockOnce);
       unsubHud();
       unsubSave();
       lagosGame.unmount();
@@ -45,11 +37,13 @@ export default function App() {
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
 
       {/* UI Layer */}
-      {hud.phase === GamePhase.MENU && <MainMenu save={save} />}
+      {!showSplash && hud.phase === GamePhase.MENU && <MainMenu save={save} />}
       {(hud.phase === GamePhase.PLAYING || hud.phase === GamePhase.PAUSED) && (
         <GameHUD hud={hud} showControlHints={save.settings.showControlHints} />
       )}
       {hud.phase === GamePhase.GAME_OVER && <GameOver hud={hud} />}
+
+      {showSplash && <SplashScreen onDismiss={() => setShowSplash(false)} />}
 
       <OfflineBanner />
     </div>

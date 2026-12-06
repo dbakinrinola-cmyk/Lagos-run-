@@ -29,6 +29,8 @@ export class MaterialLibrary {
   public neonEmeraldMat!: THREE.MeshStandardMaterial;
   public waterMaterial!: THREE.MeshPhysicalMaterial;
   public ankaraMaterials: THREE.MeshStandardMaterial[] = [];
+  public shopSignMaterials: THREE.MeshStandardMaterial[] = [];
+  public busStopSignMaterial!: THREE.MeshStandardMaterial;
   public crosswalkMaterial!: THREE.MeshStandardMaterial;
 
   constructor(maxAnisotropy: number) {
@@ -110,6 +112,11 @@ export class MaterialLibrary {
       bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
       bctx.fillRect(x, y, 2, 2);
     }
+
+    // Subtle weathered Lagos asphalt repair patches
+    rctx.fillStyle = 'rgba(18, 22, 28, 0.42)';
+    rctx.fillRect(62, 118, 72, 46);
+    rctx.fillRect(356, 310, 68, 58);
 
     // Baked kerb ambient occlusion along left/right edges of roadway
     const aoLeft = rctx.createLinearGradient(0, 0, 38, 0);
@@ -425,12 +432,13 @@ export class MaterialLibrary {
       new THREE.MeshStandardMaterial({ map: hazTex, roughness: 0.45, metalness: 0.12 }),
     );
 
-    // 5. Futuristic Lagos Street Billboards / Holographic Signs
+    // 5. Lagos Street Billboards & LASTMA Traffic Notices
     const billboardConfigs = [
-      { bg: '#0f172a', fg: '#f8fafc', accent: '#2dd4bf', title: 'EKO SKYLINE 2099', sub: 'SMART EXPRESSWAY' },
+      { bg: '#0f172a', fg: '#f8fafc', accent: '#2dd4bf', title: 'EKO SKYLINE', sub: 'THIRD MAINLAND EXPRESS' },
       { bg: '#7c2d12', fg: '#fef3c7', accent: '#fbbf24', title: 'JOLLOF & SUYA HUB', sub: 'OPEN 24 HOURS' },
       { bg: '#0c4a6e', fg: '#e0f2fe', accent: '#38bdf8', title: 'YABA SILICON LAGOON', sub: 'NEXT EXIT 200M' },
-      { bg: '#881337', fg: '#ffe4e6', accent: '#f59e0b', title: 'LAGOS RUN', sub: 'OUTRUN LASMA!' },
+      { bg: '#881337', fg: '#ffe4e6', accent: '#facc15', title: 'LAGOS RUN', sub: 'OUTRUN LASTMA!' },
+      { bg: '#7f1d1d', fg: '#fef08a', accent: '#facc15', title: 'LASTMA PATROL', sub: 'OBEY TRAFFIC RULES' },
     ];
     billboardConfigs.forEach((cfg) => {
       const c = document.createElement('canvas');
@@ -700,6 +708,67 @@ export class MaterialLibrary {
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
       }),
+    );
+
+    // 10. Nigerian Shopfront Signboards & Bus Stop Sign
+    const shopConfigs = [
+      { bg: '#b91c1c', accent: '#facc15', title: 'MAMA PUT · AMALA', sub: 'HOT JOLLOF & SUYA' },
+      { bg: '#0369a1', accent: '#f8fafc', title: 'OTIGBA TECH', sub: 'PHONES · REPAIRS · POS' },
+      { bg: '#047857', accent: '#fde047', title: 'EKO PHARMACY', sub: 'SUPERMART & DRINKS' },
+      { bg: '#7c2d12', accent: '#fbbf24', title: 'BALOGUN ANKARA', sub: 'FABRICS & TAILORING' },
+    ];
+    shopConfigs.forEach((sc) => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 64;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = sc.bg;
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = sc.accent;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(3, 3, 250, 58);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(sc.title, 128, 28);
+      ctx.fillStyle = sc.accent;
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(sc.sub, 128, 49);
+      const tex = this.registerTexture(new THREE.CanvasTexture(c), true);
+      this.shopSignMaterials.push(
+        this.registerMaterial(
+          new THREE.MeshStandardMaterial({
+            map: tex,
+            emissive: new THREE.Color(sc.accent),
+            emissiveMap: tex,
+            emissiveIntensity: 0.25,
+            roughness: 0.42,
+          }),
+        ),
+      );
+    });
+
+    const bsCanvas = document.createElement('canvas');
+    bsCanvas.width = 128;
+    bsCanvas.height = 128;
+    const bsCtx = bsCanvas.getContext('2d')!;
+    bsCtx.fillStyle = '#0f766e';
+    bsCtx.fillRect(0, 0, 128, 128);
+    bsCtx.fillStyle = '#facc15';
+    bsCtx.fillRect(0, 0, 128, 36);
+    bsCtx.fillStyle = '#0f172a';
+    bsCtx.font = 'bold 22px sans-serif';
+    bsCtx.textAlign = 'center';
+    bsCtx.fillText('BUS STOP', 64, 26);
+    bsCtx.fillStyle = '#f8fafc';
+    bsCtx.font = 'bold 17px sans-serif';
+    bsCtx.fillText('DANFO · BRT', 64, 72);
+    bsCtx.fillStyle = '#fde047';
+    bsCtx.font = 'bold 14px sans-serif';
+    bsCtx.fillText('LAGOS TRANSIT', 64, 102);
+    const bsTex = this.registerTexture(new THREE.CanvasTexture(bsCanvas), true);
+    this.busStopSignMaterial = this.registerMaterial(
+      new THREE.MeshStandardMaterial({ map: bsTex, roughness: 0.35, metalness: 0.15 }),
     );
   }
 

@@ -188,7 +188,7 @@ function createInitialAchievements(): AchievementSpec[] {
     { id: 'ach_1500m', title: 'Third Mainland Legend', description: 'Travel 1,500m in a single run', unlocked: false },
     { id: 'ach_coins_500', title: 'Balogun Trader', description: 'Collect 500 total coins', unlocked: false },
     { id: 'ach_nearmiss_10', title: 'Okada Reflexes', description: 'Perform 10 career near-misses', unlocked: false },
-    { id: 'ach_crew_3', title: 'Lagos Crew', description: 'Unlock 3 runners', unlocked: false },
+    { id: 'ach_score_5000', title: 'Eko Star', description: 'Score 5,000 points in a single run', unlocked: false },
   ];
 }
 
@@ -378,7 +378,7 @@ export class SaveManager {
       unlockAch('ach_1500m', params.distance >= 1500);
       unlockAch('ach_coins_500', d.totalCoinsCollected >= 500);
       unlockAch('ach_nearmiss_10', d.totalNearMisses >= 10);
-      unlockAch('ach_crew_3', d.unlockedCharacters.length >= 3);
+      unlockAch('ach_score_5000', params.score >= 5000);
     });
 
     return { isNewHighScore, xpEarned };
@@ -401,12 +401,18 @@ export class SaveManager {
       return {
         ...fallback,
         ...parsed,
+        unlockedCharacters: ['tunde'],
+        selectedCharacter: 'tunde',
         settings: {
           ...fallback.settings,
           ...(parsed.settings || {}),
         },
         missions: parsed.missions?.length ? parsed.missions : fallback.missions,
-        achievements: parsed.achievements?.length ? parsed.achievements : fallback.achievements,
+        achievements: parsed.achievements?.length
+          ? parsed.achievements.filter((a) => a.id !== 'ach_crew_3').length
+            ? fallback.achievements.map((base) => parsed.achievements!.find((p) => p.id === base.id) || base)
+            : fallback.achievements
+          : fallback.achievements,
       };
     } catch {
       return fallback;
@@ -470,6 +476,8 @@ export class SaveManager {
           this.data = {
             ...fallback,
             ...result,
+            unlockedCharacters: ['tunde'],
+            selectedCharacter: 'tunde',
             settings: { ...fallback.settings, ...(result.settings || {}) },
           };
           this.refreshPeriodicChallenges();

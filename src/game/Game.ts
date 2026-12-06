@@ -60,6 +60,7 @@ export class Game {
   private cameraShake = 0;
   private cameraRoll = 0;
   private motionBlurCurrent = 0;
+  private nearMissPunch = 0;
   private lastNearMissHorn = 0;
   private wasNewHighScore = false;
   private xpEarned = 0;
@@ -88,7 +89,7 @@ export class Game {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.1;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const width = container.clientWidth || window.innerWidth;
@@ -114,23 +115,23 @@ export class Game {
     this.camera.lookAt(0, 1.2, 0);
 
     // 4. Warm Nigerian Sunset Key Light + Cool Coastal Sky/Terracotta Hemisphere Fill + Rim
-    const hemi = new THREE.HemisphereLight(0x93c5fd, 0x9a3412, 0.82);
+    const hemi = new THREE.HemisphereLight(0x93c5fd, 0x9a3412, 0.86);
     this.scene.add(hemi);
 
-    this.sunLight = new THREE.DirectionalLight(0xffd9a0, 1.9);
+    this.sunLight = new THREE.DirectionalLight(0xffd9a0, 2.05);
     this.sunLight.position.set(-14, 22, -26);
     this.sunLight.shadow.camera.near = 1;
-    this.sunLight.shadow.camera.far = 96;
-    this.sunLight.shadow.camera.left = -18;
-    this.sunLight.shadow.camera.right = 18;
-    this.sunLight.shadow.camera.top = 26;
+    this.sunLight.shadow.camera.far = 86;
+    this.sunLight.shadow.camera.left = -15;
+    this.sunLight.shadow.camera.right = 15;
+    this.sunLight.shadow.camera.top = 24;
     this.sunLight.shadow.camera.bottom = -14;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.bias = -0.00045;
+    this.sunLight.shadow.normalBias = 0.022;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.62);
     rimLight.position.set(14, 12, 22);
     this.scene.add(rimLight);
 
@@ -243,6 +244,7 @@ export class Game {
     this.cameraShake = 0;
     this.cameraRoll = 0;
     this.motionBlurCurrent = 0;
+    this.nearMissPunch = 0;
     this.skyCoinTimer = 0;
     this.stumbleGraceTimer = 0;
     this.menuCameraMode = 'menu';
@@ -276,6 +278,7 @@ export class Game {
     this.player.reset();
     this.pursuer.reset();
     this.motionBlurCurrent = 0;
+    this.nearMissPunch = 0;
     this.composer?.setMotionBlur(0);
     this.audio.setDistrictBaseFreq(spec.musicBaseHz);
     this.audio.startMusic('menu');
@@ -450,7 +453,12 @@ export class Game {
       this.showBanner(`Entering ${spec.name} · ${spec.subtitle}`, 3.0);
     }
 
-    // Update player & pursuer
+    // Keep crisp directional sun shadow frustum centered on runner's corridor
+    const trackX = this.player.controller.x * 0.45;
+    this.sunLight.position.x = -14 + trackX;
+    this.sunLight.target.position.set(trackX, 0, -6);
+
+    // Update player & LASTMA pursuer (with traffic & obstacle awareness)
     this.player.update(
       dt,
       isPlaying,
@@ -462,7 +470,19 @@ export class Game {
       },
       speedBoost,
     );
-    this.pursuer.update(dt, this.player.controller.x, isPlaying, speedFactor);
+    this.pursuer.update(
+      dt,
+      this.player.controller.x,
+      isPlaying,
+      speedFactor,
+      this.world.traffic,
+      this.world.obstacles,
+      this.player.controller.y,
+    );
+
+    if (this.nearMissPunch > 0) {
+      this.nearMissPunch = Math.max(0, this.nearMissPunch - dt);
+    }
 
     if (isPlaying) {
       const { coinsCollected, powerUpsCollected } = this.world.collectibles.update(
@@ -509,6 +529,7 @@ export class Game {
         this.scoreManager.addNearMiss(speedBoost);
         this.missions.reportEvent('near_miss', 1);
         this.pursuer.triggerNearMissReaction();
+        this.nearMissPunch = 0.42;
         this.showBanner('CLOSE CALL! +50', 1.2);
         if (elapsed - this.lastNearMissHorn > 1.5) {
           this.lastNearMissHorn = elapsed;
@@ -527,25 +548,41 @@ export class Game {
           this.showBanner('SHIELD SAVED YOU!', 1.8);
         } else if (collision.hitType === 'minor' && !this.pursuer.isDangerous()) {
           this.player.controller.triggerStumble();
+          if (collision.isGraze) {
+            this.player.controller.applyLateralNudge((collision.grazeDir ?? 1) * 0.45);
+          }
           this.pursuer.triggerStumbleChase();
           this.stumbleGraceTimer = 0.7;
           this.audio.playCollision(false);
           this.audio.playWhistle();
-          this.cameraShake = 0.3;
+          this.cameraShake = collision.isGraze ? 0.34 : 0.3;
           if (collision.hitObstacle) this.world.obstacles.deactivate(collision.hitObstacle);
-          this.showBanner('STUMBLED! RECOVER — LASMA IS CLOSE!', 2.5);
+          this.showBanner(
+            collision.isGraze
+              ? 'GRAZED TRAFFIC! RECOVER — LASTMA IS CLOSE!'
+              : 'STUMBLED! RECOVER — LASTMA IS CLOSE!',
+            2.5,
+          );
         } else {
           this.triggerGameOver();
         }
       }
     }
 
-    // Dynamic CGI Third-Person Chase Camera (FOV surge + stride bob + corner banking roll)
+    // Dynamic CGI Third-Person Chase Camera (FOV surge + stride bob + LASTMA tension zoom + corner banking roll)
     const aspect = this.camera.aspect;
     const isPortrait = aspect < 1;
-    const targetFov = (isPortrait ? 72 : 60) + speedFactor * 5.5 + (speedBoost ? 8 : 0) + (jetpack ? 4.5 : 0);
+    const nearMissPulse = this.nearMissPunch > 0 ? Math.sin((this.nearMissPunch / 0.42) * Math.PI) : 0;
+    const pursuerZoom = this.pursuer.getDangerLevel() * 0.46;
+
+    const targetFov =
+      (isPortrait ? 72 : 60) +
+      speedFactor * 5.8 +
+      (speedBoost ? 8 : 0) +
+      (jetpack ? 4.5 : 0) +
+      nearMissPulse * 3.5;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
-      this.camera.fov = Physics.damp(this.camera.fov, targetFov, 6, dt);
+      this.camera.fov = Physics.damp(this.camera.fov, targetFov, 6.5, dt);
       this.camera.updateProjectionMatrix();
     }
 
@@ -554,13 +591,19 @@ export class Game {
         ? Math.sin(elapsed * (15 + speedFactor * 7)) * 0.045
         : 0;
 
-    const desiredCamX = this.player.controller.x * 0.64;
-    const desiredCamY = (isPortrait ? 5.15 : 4.15) + this.player.controller.y * 0.72 + sprintBob;
-    const desiredCamZ = (isPortrait ? 8.8 : 7.0) + (speedBoost ? 0.55 : 0);
+    const desiredCamX = isPlaying
+      ? this.player.controller.x * 0.64
+      : this.player.controller.x * 0.55 + 1.35;
+    const desiredCamY = isPlaying
+      ? (isPortrait ? 5.15 : 4.12) + this.player.controller.y * 0.72 + sprintBob - pursuerZoom * 0.22
+      : 3.15;
+    const desiredCamZ = isPlaying
+      ? (isPortrait ? 8.8 : 7.0) + (speedBoost ? 0.55 : 0) - pursuerZoom - nearMissPulse * 0.38
+      : 6.4;
 
-    this.camPos.x = Physics.damp(this.camPos.x, desiredCamX, 11, dt);
-    this.camPos.y = Physics.damp(this.camPos.y, desiredCamY, 9, dt);
-    this.camPos.z = Physics.damp(this.camPos.z, desiredCamZ, 8, dt);
+    this.camPos.x = Physics.damp(this.camPos.x, desiredCamX, isPlaying ? 11 : 4.5, dt);
+    this.camPos.y = Physics.damp(this.camPos.y, desiredCamY, isPlaying ? 9 : 4.5, dt);
+    this.camPos.z = Physics.damp(this.camPos.z, desiredCamZ, isPlaying ? 8 : 4.5, dt);
 
     let shakeX = 0;
     let shakeY = 0;
@@ -573,8 +616,8 @@ export class Game {
     this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
     this.camTarget.set(
       Physics.damp(this.camTarget.x, this.player.controller.x * 0.45, 11, dt),
-      Physics.damp(this.camTarget.y, 1.48 + this.player.controller.y * 0.55, 9, dt),
-      -12,
+      Physics.damp(this.camTarget.y, (isPlaying ? 1.48 : 1.05) + this.player.controller.y * 0.55, 9, dt),
+      isPlaying ? -12 : -2.2,
     );
     this.camera.lookAt(this.camTarget);
 
@@ -584,9 +627,9 @@ export class Game {
     this.cameraRoll = Physics.damp(this.cameraRoll, desiredRoll, 10, dt);
     this.camera.rotation.z += this.cameraRoll;
 
-    // Velocity-scaled peripheral radial motion blur during high-speed runs & boosts
+    // Velocity-scaled peripheral radial motion blur during high-speed runs & close calls
     const targetBlur = isPlaying
-      ? Math.min(1, speedFactor * 0.48 + (speedBoost ? 0.45 : 0) + (jetpack ? 0.25 : 0))
+      ? Math.min(1, speedFactor * 0.48 + (speedBoost ? 0.45 : 0) + (jetpack ? 0.25 : 0) + nearMissPulse * 0.28)
       : 0;
     this.motionBlurCurrent = Physics.damp(this.motionBlurCurrent, targetBlur, 7, dt);
     this.composer.setMotionBlur(this.motionBlurCurrent);
