@@ -9,6 +9,7 @@ export type VehicleType =
   | 'danfo_moving'
   | 'danfo_korope'
   | 'shuttle_coaster'
+  | 'lastma_van'
   | 'keke'
   | 'car'
   | 'motorcycle';
@@ -33,6 +34,7 @@ export interface ActiveVehicle {
   leftBlinkers: THREE.Mesh[];
   rightBlinkers: THREE.Mesh[];
   brakeLights: THREE.Mesh[];
+  beacons?: THREE.Mesh[];
   nearMissAwarded: boolean;
   canSwitchLane: boolean;
   laneSwitchPendingTimer: number;
@@ -55,6 +57,7 @@ export class TrafficManager {
       'danfo_moving', 'danfo_moving', 'danfo_moving',
       'danfo_korope', 'danfo_korope',
       'shuttle_coaster', 'shuttle_coaster',
+      'lastma_van', 'lastma_van',
       'keke', 'keke', 'keke',
       'car', 'car', 'car',
       'motorcycle', 'motorcycle',
@@ -311,6 +314,111 @@ export class TrafficManager {
       };
     }
 
+    if (type === 'lastma_van') {
+      const shadow = new THREE.Mesh(this.shadowGeo, contactShadowMat);
+      shadow.scale.set(2.3, 4.8, 1);
+      shadow.position.y = 0.02;
+      group.add(shadow);
+
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42, metalness: 0.12 });
+      const hullMats = [
+        this.materials.lastmaVanMaterial,
+        this.materials.lastmaVanMaterial,
+        roofMat,
+        darkMat,
+        this.materials.lastmaVanEndMaterial,
+        this.materials.lastmaVanEndMaterial,
+      ];
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(1.94, 1.56, 4.55), hullMats);
+      hull.position.y = 1.06;
+      hull.castShadow = true;
+      hull.receiveShadow = true;
+      chassisGroup.add(hull);
+
+      const ws = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.56, 0.06), this.materials.windshieldGlassMaterial);
+      ws.position.set(0, 1.44, 2.28);
+      chassisGroup.add(ws);
+
+      const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.2, 0.16), darkMat);
+      bumperF.position.set(0, 0.36, 2.31);
+      const bumperB = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.2, 0.16), darkMat);
+      bumperB.position.set(0, 0.36, -2.31);
+      chassisGroup.add(bumperF, bumperB);
+
+      // Roof lightbar with alternating red & amber LASTMA emergency beacons
+      const lightbarBase = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.1, 0.28), darkMat);
+      lightbarBase.position.set(0, 1.88, 0.85);
+      chassisGroup.add(lightbarBase);
+
+      const redBeaconMat = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: 0xef4444,
+        emissiveIntensity: 2.2,
+        roughness: 0.18,
+      });
+      const amberBeaconMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 2.2,
+        roughness: 0.18,
+      });
+      const beaconL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.24), redBeaconMat);
+      beaconL.position.set(-0.34, 1.96, 0.85);
+      const beaconR = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.24), amberBeaconMat);
+      beaconR.position.set(0.34, 1.96, 0.85);
+      chassisGroup.add(beaconL, beaconR);
+
+      [-0.68, 0.68].forEach((lx) => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.07), headlightMat);
+        hl.position.set(lx, 0.64, 2.29);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.07), taillightMat);
+        tl.position.set(lx, 0.66, -2.29);
+        chassisGroup.add(hl, tl);
+        brakeLights.push(tl);
+      });
+
+      const blkFL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.08), leftBlinkerMat);
+      blkFL.position.set(-0.88, 0.64, 2.29);
+      const blkFR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.08), rightBlinkerMat);
+      blkFR.position.set(0.88, 0.64, 2.29);
+      chassisGroup.add(blkFL, blkFR);
+      leftBlinkers.push(blkFL);
+      rightBlinkers.push(blkFR);
+
+      addWheel(-0.92, 0.35, 1.44, 0.94);
+      addWheel(0.92, 0.35, 1.44, 0.94);
+      addWheel(-0.92, 0.35, -1.44, 0.94);
+      addWheel(0.92, 0.35, -1.44, 0.94);
+
+      return {
+        active: false,
+        type,
+        lane: Lane.MIDDLE,
+        targetLane: Lane.MIDDLE,
+        x: 0,
+        z: -150,
+        extraSpeed: 7.4,
+        baseExtraSpeed: 7.4,
+        isBraking: false,
+        brakePitch: 0,
+        width: 1.92,
+        height: 2.02,
+        depth: 4.55,
+        group,
+        chassisGroup,
+        wheels,
+        leftBlinkers,
+        rightBlinkers,
+        brakeLights,
+        beacons: [beaconL, beaconR],
+        nearMissAwarded: false,
+        canSwitchLane: true,
+        laneSwitchPendingTimer: 0,
+        laneSwitched: false,
+        bobPhase: poolIndex * 1.2,
+      };
+    }
+
     // Lagos Yellow Taxi / Sedan
     const shadow = new THREE.Mesh(this.shadowGeo, contactShadowMat);
     shadow.scale.set(2.2, 4.4, 1);
@@ -429,11 +537,13 @@ export class TrafficManager {
             ? 8.8
             : type === 'danfo_korope'
               ? 8.0
-              : type === 'shuttle_coaster'
-                ? 5.8
-                : type === 'car'
-                  ? 6.6
-                  : 5.2;
+              : type === 'lastma_van'
+                ? 7.4
+                : type === 'shuttle_coaster'
+                  ? 5.8
+                  : type === 'car'
+                    ? 6.6
+                    : 5.2;
 
     candidate.baseExtraSpeed = baseExtra * movingMultiplier;
     candidate.extraSpeed = candidate.baseExtraSpeed;
@@ -589,6 +699,12 @@ export class TrafficManager {
       }
       for (const bl of v.brakeLights) {
         (bl.material as THREE.MeshStandardMaterial).emissiveIntensity = v.isBraking ? 2.8 : 1.25;
+      }
+
+      if (v.beacons && v.beacons.length === 2) {
+        const strobe = Math.sin(this.elapsed * 18 + v.bobPhase) > 0;
+        (v.beacons[0].material as THREE.MeshStandardMaterial).emissiveIntensity = strobe ? 3.2 : 0.35;
+        (v.beacons[1].material as THREE.MeshStandardMaterial).emissiveIntensity = strobe ? 0.35 : 3.2;
       }
 
       if (v.z > 18) {

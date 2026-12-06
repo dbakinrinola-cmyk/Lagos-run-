@@ -21,7 +21,7 @@ export class PlayerController {
   private jumpBufferTimer = 0;
   private bufferedSuperJump = false;
 
-  private readonly slideDuration = 0.68;
+  private readonly slideDuration = 0.60;
 
   public reset(): void {
     this.currentLane = Lane.MIDDLE;
@@ -113,8 +113,8 @@ export class PlayerController {
   }
 
   public update(dt: number, jetpackActive: boolean): void {
-    // Smooth horizontal lane change
-    this.x = Physics.damp(this.x, this.targetX, 18, dt);
+    // Snappy horizontal lane change
+    this.x = Physics.damp(this.x, this.targetX, 22, dt);
 
     if (this.dodgeTimer > 0) {
       this.dodgeTimer = Math.max(0, this.dodgeTimer - dt);

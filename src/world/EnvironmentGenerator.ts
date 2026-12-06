@@ -24,6 +24,10 @@ interface SceneryCluster {
   palmRight: THREE.Group;
   poleLeft: THREE.Group;
   poleRight: THREE.Group;
+  flagLeft: THREE.Group;
+  flagRight: THREE.Group;
+  flagClothLeft: THREE.Mesh;
+  flagClothRight: THREE.Mesh;
   crossCable: THREE.Mesh;
   trafficLight: THREE.Group;
   roadSign: THREE.Group;
@@ -97,6 +101,8 @@ export class EnvironmentGenerator {
   private readonly spireGeo = new THREE.CylinderGeometry(0.08, 0.08, 17, 6);
   private readonly stadiumMastGeo = new THREE.CylinderGeometry(0.35, 0.58, 17, 8);
   private readonly stadiumHeadGeo = new THREE.BoxGeometry(3.8, 1.9, 0.65);
+  private readonly flagMastGeo = new THREE.CylinderGeometry(0.055, 0.075, 5.2, 6);
+  private readonly flagClothGeo = new THREE.PlaneGeometry(1.45, 0.92, 4, 1);
 
   // Shared pooled materials across all clusters
   private readonly trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 });
@@ -135,6 +141,13 @@ export class EnvironmentGenerator {
   private bollardZ: number[] = [];
   private bollardX: number[] = [];
   private readonly bollardCount = 64;
+
+  // InstancedMesh for 48 roadside tropical vegetation shrubs (1 draw call)
+  private shrubInstanced!: THREE.InstancedMesh;
+  private shrubZ: number[] = [];
+  private shrubX: number[] = [];
+  private readonly shrubCount = 48;
+
   private readonly dummyObj = new THREE.Object3D();
 
   constructor(parent: THREE.Group, private materials: MaterialLibrary) {
@@ -175,6 +188,32 @@ export class EnvironmentGenerator {
     }
     this.bollardInstanced.frustumCulled = false;
     parent.add(this.bollardInstanced);
+
+    // Build InstancedMesh lush roadside shrubs along sidewalks
+    const shrubGeo = new THREE.DodecahedronGeometry(0.46, 0);
+    const shrubMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
+    this.shrubInstanced = new THREE.InstancedMesh(shrubGeo, shrubMat, this.shrubCount);
+    const leafLight = new THREE.Color(0x22c55e);
+    const leafDeep = new THREE.Color(0x15803d);
+    for (let i = 0; i < this.shrubCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const row = Math.floor(i / 2);
+      const z = 10 - row * 8;
+      const x = side * (7.5 + (row % 2) * 0.35);
+      this.shrubX.push(x);
+      this.shrubZ.push(z);
+      this.dummyObj.position.set(x, 0.45, z);
+      this.dummyObj.scale.set(1.15, 0.85 + (row % 3) * 0.14, 1.15);
+      this.dummyObj.updateMatrix();
+      this.shrubInstanced.setMatrixAt(i, this.dummyObj.matrix);
+      this.shrubInstanced.setColorAt(i, row % 2 === 0 ? leafDeep : leafLight);
+    }
+    this.shrubInstanced.instanceMatrix.needsUpdate = true;
+    if (this.shrubInstanced.instanceColor) {
+      this.shrubInstanced.instanceColor.needsUpdate = true;
+    }
+    this.shrubInstanced.frustumCulled = false;
+    parent.add(this.shrubInstanced);
   }
 
   public setQuality(q: GraphicsQuality): void {
@@ -272,6 +311,21 @@ export class EnvironmentGenerator {
     });
 
     return g;
+  }
+
+  private createNigerianFlagMast(side: number): { group: THREE.Group; cloth: THREE.Mesh } {
+    const group = new THREE.Group();
+    const mast = new THREE.Mesh(this.flagMastGeo, this.poleMat);
+    mast.position.y = 2.6;
+    const finial = new THREE.Mesh(this.coconutGeo, this.materials.coinMaterial);
+    finial.position.y = 5.26;
+
+    const cloth = new THREE.Mesh(this.flagClothGeo, this.materials.nigerianFlagMaterial);
+    cloth.position.set(-side * 0.75, 4.66, 0);
+    cloth.rotation.y = side > 0 ? 0.12 : -0.12;
+
+    group.add(mast, finial, cloth);
+    return { group, cloth };
   }
 
   private createCluster(z: number, index: number): SceneryCluster {
@@ -438,6 +492,13 @@ export class EnvironmentGenerator {
     roadSign.position.set(index % 2 === 0 ? 5.25 : -5.25, 0.26, -4);
     group.add(roadSign);
 
+    // Nigerian National Green-White-Green Civic Flags
+    const fL = this.createNigerianFlagMast(-1);
+    fL.group.position.set(-5.7, 0.24, -10);
+    const fR = this.createNigerianFlagMast(1);
+    fR.group.position.set(5.7, 0.24, 10);
+    group.add(fL.group, fR.group);
+
     return {
       group,
       z,
@@ -460,6 +521,10 @@ export class EnvironmentGenerator {
       palmRight,
       poleLeft,
       poleRight,
+      flagLeft: fL.group,
+      flagRight: fR.group,
+      flagClothLeft: fL.cloth,
+      flagClothRight: fR.cloth,
       crossCable,
       trafficLight,
       roadSign,
@@ -468,18 +533,19 @@ export class EnvironmentGenerator {
 
   private styleClusterForDistrict(cluster: SceneryCluster, spec: DistrictSpec, idx: number): void {
     const hideSideBuildings = Boolean(spec.hasBridgeWater && !spec.hasFuturisticTowers);
+    const isMarket = Boolean(spec.hasMarketStalls || spec.hasTechStalls);
     cluster.leftBuilding.visible = !hideSideBuildings;
     cluster.rightBuilding.visible = !hideSideBuildings;
     cluster.leftCrown.visible = !hideSideBuildings;
     cluster.rightCrown.visible = !hideSideBuildings;
     cluster.leftShopGlow.visible = !hideSideBuildings;
     cluster.rightShopGlow.visible = !hideSideBuildings;
-    cluster.leftShopSign.visible = !hideSideBuildings && !spec.hasFuturisticTowers;
-    cluster.rightShopSign.visible = !hideSideBuildings && !spec.hasFuturisticTowers;
+    cluster.leftShopSign.visible = !hideSideBuildings && (!spec.hasFuturisticTowers || isMarket);
+    cluster.rightShopSign.visible = !hideSideBuildings && (!spec.hasFuturisticTowers || isMarket);
     cluster.leftTank.visible = !hideSideBuildings && !spec.hasFuturisticTowers && idx % 2 === 0;
     cluster.rightTank.visible = !hideSideBuildings && !spec.hasFuturisticTowers && idx % 2 === 1;
-    cluster.leftAwning.visible = !spec.hasBridgeWater;
-    cluster.rightAwning.visible = !spec.hasBridgeWater;
+    cluster.leftAwning.visible = !hideSideBuildings && (!spec.hasBridgeWater || isMarket);
+    cluster.rightAwning.visible = !hideSideBuildings && (!spec.hasBridgeWater || isMarket);
     cluster.crossCable.visible = !spec.hasBridgeWater && this.quality === 'high' && idx % 2 === 0;
 
     if (!hideSideBuildings) {
@@ -501,6 +567,10 @@ export class EnvironmentGenerator {
 
     cluster.palmLeft.visible = !spec.hasBridgeWater || Boolean(spec.hasFuturisticTowers);
     cluster.palmRight.visible = !spec.hasBridgeWater || Boolean(spec.hasFuturisticTowers);
+
+    const showFlags = Boolean(spec.hasCivicFlags || spec.hasBridgeWater) && idx % 2 === 0 && this.quality !== 'low';
+    cluster.flagLeft.visible = showFlags;
+    cluster.flagRight.visible = showFlags;
   }
 
   public update(deltaZ: number, spec: DistrictSpec, elapsed: number): void {
@@ -525,6 +595,12 @@ export class EnvironmentGenerator {
         cluster.palmLeft.rotation.z = sway;
         cluster.palmRight.rotation.z = -sway;
       }
+
+      if (cluster.flagLeft.visible) {
+        const flutter = Math.sin(elapsed * 4.5 + i * 1.3) * 0.12;
+        cluster.flagClothLeft.rotation.y = -0.14 + flutter;
+        cluster.flagClothRight.rotation.y = 0.14 - flutter;
+      }
     }
 
     // Update InstancedMesh kerb bollards
@@ -535,10 +611,29 @@ export class EnvironmentGenerator {
         this.bollardZ[i] -= totalBollardSpan;
       }
       this.dummyObj.position.set(this.bollardX[i], 0.62, this.bollardZ[i]);
+      this.dummyObj.scale.set(1, 1, 1);
       this.dummyObj.updateMatrix();
       this.bollardInstanced.setMatrixAt(i, this.dummyObj.matrix);
     }
     this.bollardInstanced.instanceMatrix.needsUpdate = true;
+
+    // Update InstancedMesh roadside vegetation shrubs
+    this.shrubInstanced.visible = (!spec.hasBridgeWater || Boolean(spec.hasFuturisticTowers)) && this.quality !== 'low';
+    if (this.shrubInstanced.visible) {
+      const totalShrubSpan = (this.shrubCount / 2) * 8;
+      for (let i = 0; i < this.shrubCount; i++) {
+        this.shrubZ[i] += deltaZ;
+        if (this.shrubZ[i] > 16) {
+          this.shrubZ[i] -= totalShrubSpan;
+        }
+        const row = Math.floor(i / 2);
+        this.dummyObj.position.set(this.shrubX[i], 0.45, this.shrubZ[i]);
+        this.dummyObj.scale.set(1.15, 0.85 + (row % 3) * 0.14, 1.15);
+        this.dummyObj.updateMatrix();
+        this.shrubInstanced.setMatrixAt(i, this.dummyObj.matrix);
+      }
+      this.shrubInstanced.instanceMatrix.needsUpdate = true;
+    }
   }
 
   public reset(spec: DistrictSpec): void {
@@ -553,9 +648,21 @@ export class EnvironmentGenerator {
       const row = Math.floor(i / 2);
       this.bollardZ[i] = 12 - row * 6;
       this.dummyObj.position.set(this.bollardX[i], 0.62, this.bollardZ[i]);
+      this.dummyObj.scale.set(1, 1, 1);
       this.dummyObj.updateMatrix();
       this.bollardInstanced.setMatrixAt(i, this.dummyObj.matrix);
     }
     this.bollardInstanced.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < this.shrubCount; i++) {
+      const row = Math.floor(i / 2);
+      this.shrubZ[i] = 10 - row * 8;
+      this.dummyObj.position.set(this.shrubX[i], 0.45, this.shrubZ[i]);
+      this.dummyObj.scale.set(1.15, 0.85 + (row % 3) * 0.14, 1.15);
+      this.dummyObj.updateMatrix();
+      this.shrubInstanced.setMatrixAt(i, this.dummyObj.matrix);
+    }
+    this.shrubInstanced.instanceMatrix.needsUpdate = true;
+    this.shrubInstanced.visible = (!spec.hasBridgeWater || Boolean(spec.hasFuturisticTowers)) && this.quality !== 'low';
   }
 }

@@ -6,7 +6,7 @@ export class DistrictManager {
   private saveManager: SaveManager;
   private startOffsetIndex = 0;
   private currentDistrictIndex = 0;
-  private readonly districtLength = 450; // meters per district before seamless transition
+  private readonly districtLength = 420; // meters per district before seamless transition
 
   private currentSky = new THREE.Color(DISTRICTS[0].skyColor);
   private currentFog = new THREE.Color(DISTRICTS[0].fogColor);

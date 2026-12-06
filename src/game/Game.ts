@@ -418,15 +418,22 @@ export class Game {
 
     const distance = this.scoreManager.getDistance();
     const speed = isPlaying ? this.difficulty.getSpeed(distance, speedBoost) : 0;
-    const speedFactor = THREE.MathUtils.clamp((speed - 16) / 22, 0, 1);
+    const speedFactor = THREE.MathUtils.clamp((speed - 22) / 26, 0, 1);
 
     if (isPlaying) {
       this.powerUps.update(dt);
       const deltaDist = speed * dt;
       this.scoreManager.update(deltaDist, speedBoost);
-      this.missions.reportEvent('distance', this.scoreManager.getDistance());
+      const newDist = this.scoreManager.getDistance();
+      const milestone = this.difficulty.checkMilestone(distance, newDist);
+      if (milestone) {
+        this.nearMissPunch = 0.38;
+        this.audio.playPowerUp();
+        this.showBanner(milestone.label, 2.4);
+      }
+      this.missions.reportEvent('distance', newDist);
       this.world.districts.checkDistanceUnlocks(
-        this.saveManager.getData().totalDistance + this.scoreManager.getDistance(),
+        this.saveManager.getData().totalDistance + newDist,
       );
 
       if (jetpack) {

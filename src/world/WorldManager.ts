@@ -100,80 +100,104 @@ export class WorldManager {
   private spawnPlayableWave(distance: number, speed: number): void {
     const spawnZ = -132;
     const shuffled = [...ALL_LANES].sort(() => Math.random() - 0.5);
-    // Guarantee lane `shuffled[0]` is always passable (either completely open or jump/slide hazard)
+    // Guarantee lane `shuffled[0]` is always passable (either completely open or clean jump/slide hazard)
     const freeLane = shuffled[0];
     const laneB = shuffled[1];
     const laneC = shuffled[2];
 
     const complexity = this.difficulty.getPatternComplexity(distance);
     const movingChance = this.difficulty.getMovingTrafficChance(distance);
+    const spec = this.districts.getCurrentSpec();
 
     const pickVehicle = (): VehicleType => {
       const r = Math.random();
       if (r < movingChance) {
-        const movers: VehicleType[] = [
-          'danfo_moving',
-          'danfo_korope',
-          'shuttle_coaster',
-          'keke',
-          'car',
-          'motorcycle',
-        ];
+        const movers: VehicleType[] = spec.hasBridgeWater
+          ? ['danfo_moving', 'lastma_van', 'car', 'motorcycle', 'shuttle_coaster', 'danfo_moving']
+          : spec.hasMarketStalls
+            ? ['danfo_korope', 'keke', 'danfo_moving', 'motorcycle', 'lastma_van', 'car']
+            : ['danfo_moving', 'danfo_korope', 'shuttle_coaster', 'lastma_van', 'keke', 'car', 'motorcycle'];
         return movers[Math.floor(Math.random() * movers.length)];
       }
       const slowRoll = Math.random();
-      if (slowRoll < 0.45) return 'danfo_parked';
-      if (slowRoll < 0.72) return 'danfo_korope';
+      if (slowRoll < 0.42) return 'danfo_parked';
+      if (slowRoll < 0.68) return 'danfo_korope';
+      if (slowRoll < 0.82) return 'lastma_van';
       return 'keke';
     };
 
-    const spec = this.districts.getCurrentSpec();
     const pickJumpable = (): ObstacleKind => {
       if (spec.hasRailway && Math.random() < 0.45) {
         return 'railway_barrier';
+      }
+      if (spec.hasMarketStalls && Math.random() < 0.42) {
+        return 'roadside_cart';
+      }
+      if (spec.hasOverheadBridge && Math.random() < 0.45) {
+        return Math.random() < 0.5 ? 'construction' : 'cones';
       }
       const list: ObstacleKind[] = ['barricade', 'cones', 'construction', 'pothole', 'roadside_cart'];
       return list[Math.floor(Math.random() * list.length)];
     };
 
-    // Place main blocker in laneB
-    if (Math.random() < 0.64) {
-      this.traffic.spawn(pickVehicle(), laneB, spawnZ, 0.85 + complexity * 0.35);
-    } else {
-      const kind: ObstacleKind = Math.random() < 0.4 ? 'market_stall' : pickJumpable();
-      const obs = this.obstacles.spawn(kind, laneB, spawnZ);
-      if (obs && obs.severity === 'minor' && Math.random() < 0.55) {
-        this.collectibles.spawnCoinTrail(laneB, spawnZ + 3, 5, 1.5, 1.45);
-      }
-    }
+    const speedScale = 0.9 + complexity * 0.42;
 
-    // Place second hazard in laneC based on difficulty
-    if (Math.random() < 0.45 + complexity * 0.4) {
-      if (Math.random() < 0.5) {
-        this.traffic.spawn(pickVehicle(), laneC, spawnZ - 4, 0.85 + complexity * 0.35);
-      } else {
-        const kind: ObstacleKind = Math.random() < 0.45 ? 'overhead_gantry' : pickJumpable();
-        this.obstacles.spawn(kind, laneC, spawnZ);
-      }
-    }
+    // District-authentic challenge archetypes (always keeping freeLane cleanly navigable)
+    const challengeRoll = Math.random();
 
-    // Keep freeLane open OR place a slideable gantry / jumpable obstacle / jumpable low Korope shuttle with elevated coin arc
-    const freeRoll = Math.random();
-    if (freeRoll < 0.14 && distance > 160) {
-      const korope = this.traffic.spawn('danfo_korope', freeLane, spawnZ, 0.8 + complexity * 0.2);
-      if (korope) {
-        this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3.5, 5, 1.65, 2.35);
-      } else {
-        this.collectibles.spawnCoinTrail(freeLane, spawnZ + 4, 5, 2.4, 0);
-      }
-    } else if (freeRoll < 0.30 && distance > 120) {
-      this.obstacles.spawn('overhead_gantry', freeLane, spawnZ);
+    if (spec.hasBridgeWater && challengeRoll < 0.36 && distance > 180) {
+      // High-speed bridge convoy: two lanes occupied by moving vehicles, third lane clear or jumpable Korope
+      this.traffic.spawn(pickVehicle(), laneB, spawnZ, speedScale);
+      this.traffic.spawn(pickVehicle(), laneC, spawnZ - 6, speedScale * 0.95);
+      this.collectibles.spawnCoinTrail(freeLane, spawnZ + 4, 6, 2.3, 0);
+    } else if (spec.hasMarketStalls && challengeRoll < 0.4 && distance > 120) {
+      // Bustling market street squeeze: market stall / vendor cart + parked Danfo leaving one corridor
+      this.obstacles.spawn(Math.random() < 0.6 ? 'market_stall' : 'roadside_cart', laneB, spawnZ);
+      this.traffic.spawn(Math.random() < 0.5 ? 'danfo_parked' : 'keke', laneC, spawnZ - 2, speedScale * 0.85);
       this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3, 5, 2.2, 0);
-    } else if (freeRoll < 0.48 && distance > 60) {
-      this.obstacles.spawn(pickJumpable(), freeLane, spawnZ);
-      this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3.5, 5, 1.75, 1.65);
+    } else if (challengeRoll < 0.25 && distance > 240) {
+      // Construction narrow passage: two lanes blocked by roadworks/barriers, one clean escape lane
+      this.obstacles.spawn('construction', laneB, spawnZ);
+      this.obstacles.spawn(Math.random() < 0.5 ? 'cones' : 'barricade', laneC, spawnZ);
+      this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3.5, 6, 2.2, 0);
     } else {
-      this.collectibles.spawnCoinTrail(freeLane, spawnZ + 4, 5 + Math.floor(Math.random() * 4), 2.4, 0);
+      // Standard mixed Lagos street wave
+      if (Math.random() < 0.66) {
+        this.traffic.spawn(pickVehicle(), laneB, spawnZ, speedScale);
+      } else {
+        const kind: ObstacleKind = Math.random() < 0.4 ? 'market_stall' : pickJumpable();
+        const obs = this.obstacles.spawn(kind, laneB, spawnZ);
+        if (obs && obs.severity === 'minor' && Math.random() < 0.55) {
+          this.collectibles.spawnCoinTrail(laneB, spawnZ + 3, 5, 1.5, 1.45);
+        }
+      }
+
+      if (Math.random() < 0.48 + complexity * 0.42) {
+        if (Math.random() < 0.54) {
+          this.traffic.spawn(pickVehicle(), laneC, spawnZ - 4, speedScale);
+        } else {
+          const kind: ObstacleKind = Math.random() < 0.42 ? 'overhead_gantry' : pickJumpable();
+          this.obstacles.spawn(kind, laneC, spawnZ);
+        }
+      }
+
+      const freeRoll = Math.random();
+      if (freeRoll < 0.14 && distance > 180) {
+        const korope = this.traffic.spawn('danfo_korope', freeLane, spawnZ, 0.82 + complexity * 0.22);
+        if (korope) {
+          this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3.5, 5, 1.65, 2.35);
+        } else {
+          this.collectibles.spawnCoinTrail(freeLane, spawnZ + 4, 5, 2.4, 0);
+        }
+      } else if (freeRoll < 0.3 && distance > 120) {
+        this.obstacles.spawn('overhead_gantry', freeLane, spawnZ);
+        this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3, 5, 2.2, 0);
+      } else if (freeRoll < 0.48 && distance > 60) {
+        this.obstacles.spawn(pickJumpable(), freeLane, spawnZ);
+        this.collectibles.spawnCoinTrail(freeLane, spawnZ + 3.5, 5, 1.75, 1.65);
+      } else {
+        this.collectibles.spawnCoinTrail(freeLane, spawnZ + 4, 5 + Math.floor(Math.random() * 4), 2.4, 0);
+      }
     }
 
     // Spawn power-ups periodically on the safe lane

@@ -3,7 +3,7 @@ import { Play } from 'lucide-react';
 import { lagosGame } from '../main';
 
 const SPLASH_IMAGE_SRC =
-  '/assets/aistudio/Meta_AI_AQOTZLNzgt6JF9CObjQ-RhyS6RYQNyPskn-xgcKVt0aBfj_V8M5e_pUKMkgJPcQ1BU2yKQjwAL6eK_vV2jeLJ_wC_20261204_165105_b6604ad1.jpg';
+  './assets/aistudio/Meta_AI_AQOTZLNzgt6JF9CObjQ-RhyS6RYQNyPskn-xgcKVt0aBfj_V8M5e_pUKMkgJPcQ1BU2yKQjwAL6eK_vV2jeLJ_wC_20261204_165105_b6604ad1.jpg';
 
 interface SplashScreenProps {
   onDismiss: () => void;

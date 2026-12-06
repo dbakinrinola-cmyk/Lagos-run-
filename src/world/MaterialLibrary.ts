@@ -32,6 +32,9 @@ export class MaterialLibrary {
   public shopSignMaterials: THREE.MeshStandardMaterial[] = [];
   public busStopSignMaterial!: THREE.MeshStandardMaterial;
   public crosswalkMaterial!: THREE.MeshStandardMaterial;
+  public nigerianFlagMaterial!: THREE.MeshStandardMaterial;
+  public lastmaVanMaterial!: THREE.MeshPhysicalMaterial;
+  public lastmaVanEndMaterial!: THREE.MeshPhysicalMaterial;
 
   constructor(maxAnisotropy: number) {
     this.maxAnisotropy = maxAnisotropy;
@@ -434,10 +437,11 @@ export class MaterialLibrary {
 
     // 5. Lagos Street Billboards & LASTMA Traffic Notices
     const billboardConfigs = [
-      { bg: '#0f172a', fg: '#f8fafc', accent: '#2dd4bf', title: 'EKO SKYLINE', sub: 'THIRD MAINLAND EXPRESS' },
-      { bg: '#7c2d12', fg: '#fef3c7', accent: '#fbbf24', title: 'JOLLOF & SUYA HUB', sub: 'OPEN 24 HOURS' },
-      { bg: '#0c4a6e', fg: '#e0f2fe', accent: '#38bdf8', title: 'YABA SILICON LAGOON', sub: 'NEXT EXIT 200M' },
-      { bg: '#881337', fg: '#ffe4e6', accent: '#facc15', title: 'LAGOS RUN', sub: 'OUTRUN LASTMA!' },
+      { bg: '#0f172a', fg: '#f8fafc', accent: '#2dd4bf', title: 'EKO SKYLINE', sub: 'THIRD MAINLAND · 11.8 KM' },
+      { bg: '#7c2d12', fg: '#fef3c7', accent: '#fbbf24', title: 'JOLLOF & SUYA HUB', sub: 'IKEJA · ALLEN AVENUE' },
+      { bg: '#0c4a6e', fg: '#e0f2fe', accent: '#38bdf8', title: 'IKORODU RD BRT', sub: 'YABA & OSHODI EXPRESS' },
+      { bg: '#881337', fg: '#ffe4e6', accent: '#facc15', title: 'BALOGUN MARKET', sub: 'LAGOS ISLAND & MARINA' },
+      { bg: '#064e3b', fg: '#ecfdf5', accent: '#34d399', title: 'LAGOS RUN', sub: 'OUTRUN LASTMA!' },
       { bg: '#7f1d1d', fg: '#fef08a', accent: '#facc15', title: 'LASTMA PATROL', sub: 'OBEY TRAFFIC RULES' },
     ];
     billboardConfigs.forEach((cfg) => {
@@ -769,6 +773,96 @@ export class MaterialLibrary {
     const bsTex = this.registerTexture(new THREE.CanvasTexture(bsCanvas), true);
     this.busStopSignMaterial = this.registerMaterial(
       new THREE.MeshStandardMaterial({ map: bsTex, roughness: 0.35, metalness: 0.15 }),
+    );
+
+    // 11. Nigerian National Flag (Green-White-Green)
+    const flagCanvas = document.createElement('canvas');
+    flagCanvas.width = 192;
+    flagCanvas.height = 128;
+    const fctx = flagCanvas.getContext('2d')!;
+    fctx.fillStyle = '#008751';
+    fctx.fillRect(0, 0, 64, 128);
+    fctx.fillStyle = '#ffffff';
+    fctx.fillRect(64, 0, 64, 128);
+    fctx.fillStyle = '#008751';
+    fctx.fillRect(128, 0, 64, 128);
+    // Subtle cloth ripple shading
+    const waveShade = fctx.createLinearGradient(0, 0, 192, 0);
+    waveShade.addColorStop(0, 'rgba(0,0,0,0.08)');
+    waveShade.addColorStop(0.35, 'rgba(255,255,255,0.14)');
+    waveShade.addColorStop(0.65, 'rgba(0,0,0,0.1)');
+    waveShade.addColorStop(1, 'rgba(255,255,255,0.08)');
+    fctx.fillStyle = waveShade;
+    fctx.fillRect(0, 0, 192, 128);
+    const flagTex = this.registerTexture(new THREE.CanvasTexture(flagCanvas), true);
+    this.nigerianFlagMaterial = this.registerMaterial(
+      new THREE.MeshStandardMaterial({
+        map: flagTex,
+        roughness: 0.65,
+        metalness: 0.04,
+        side: THREE.DoubleSide,
+      }),
+    );
+
+    // 12. LASTMA Traffic Patrol Van Livery (Maroon + Hi-Vis Yellow Stripes + Bold LASTMA Badge)
+    const lvCanvas = document.createElement('canvas');
+    lvCanvas.width = 512;
+    lvCanvas.height = 256;
+    const lvCtx = lvCanvas.getContext('2d')!;
+    lvCtx.fillStyle = '#7f1d1d';
+    lvCtx.fillRect(0, 0, 512, 256);
+    lvCtx.fillStyle = '#facc15';
+    lvCtx.fillRect(0, 146, 512, 28);
+    lvCtx.fillStyle = '#0f172a';
+    lvCtx.fillRect(0, 174, 512, 10);
+    // Tinted upper side windows
+    lvCtx.fillStyle = '#1e293b';
+    lvCtx.fillRect(28, 34, 130, 82);
+    lvCtx.fillRect(178, 34, 142, 82);
+    lvCtx.fillRect(340, 34, 140, 82);
+    // Hi-vis chevron bars at rear
+    lvCtx.fillStyle = '#facc15';
+    for (let cx = 24; cx < 130; cx += 26) {
+      lvCtx.fillRect(cx, 192, 14, 44);
+    }
+    lvCtx.fillStyle = '#fef08a';
+    lvCtx.font = 'bold 34px sans-serif';
+    lvCtx.textAlign = 'center';
+    lvCtx.fillText('LASTMA', 310, 224);
+    lvCtx.fillStyle = '#ffffff';
+    lvCtx.font = 'bold 13px sans-serif';
+    lvCtx.fillText('LAGOS STATE TRAFFIC PATROL', 310, 244);
+    const lvTex = this.registerTexture(new THREE.CanvasTexture(lvCanvas), true);
+    this.lastmaVanMaterial = this.registerMaterial(
+      new THREE.MeshPhysicalMaterial({
+        map: lvTex,
+        roughness: 0.34,
+        metalness: 0.22,
+        clearcoat: 0.78,
+        clearcoatRoughness: 0.18,
+      }),
+    );
+
+    const lvEndCanvas = document.createElement('canvas');
+    lvEndCanvas.width = 256;
+    lvEndCanvas.height = 256;
+    const lveCtx = lvEndCanvas.getContext('2d')!;
+    lveCtx.fillStyle = '#7f1d1d';
+    lveCtx.fillRect(0, 0, 256, 256);
+    lveCtx.fillStyle = '#facc15';
+    lveCtx.fillRect(0, 148, 256, 28);
+    lveCtx.fillStyle = '#fef08a';
+    lveCtx.font = 'bold 32px sans-serif';
+    lveCtx.textAlign = 'center';
+    lveCtx.fillText('LASTMA', 128, 214);
+    const lvEndTex = this.registerTexture(new THREE.CanvasTexture(lvEndCanvas), true);
+    this.lastmaVanEndMaterial = this.registerMaterial(
+      new THREE.MeshPhysicalMaterial({
+        map: lvEndTex,
+        roughness: 0.34,
+        metalness: 0.22,
+        clearcoat: 0.78,
+      }),
     );
   }
 

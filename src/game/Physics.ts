@@ -10,9 +10,9 @@ export interface AABB {
 }
 
 export class Physics {
-  public static readonly GRAVITY = -36.0;
-  public static readonly BASE_JUMP_VELOCITY = 13.8;
-  public static readonly SUPER_JUMP_VELOCITY = 19.2;
+  public static readonly GRAVITY = -40.0;
+  public static readonly BASE_JUMP_VELOCITY = 14.6;
+  public static readonly SUPER_JUMP_VELOCITY = 20.2;
   public static readonly JETPACK_ALTITUDE = 5.4;
 
   public static intersects(a: AABB, b: AABB): boolean {

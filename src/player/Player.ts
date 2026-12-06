@@ -189,7 +189,7 @@ export class Player {
       animMode = 'slide';
     } else if (!this.controller.isGrounded) {
       animMode = 'jump';
-    } else if (speedBoostActive || speedFactor > 0.52) {
+    } else if (speedBoostActive || speedFactor > 0.25) {
       animMode = 'sprint';
     } else {
       animMode = 'run';

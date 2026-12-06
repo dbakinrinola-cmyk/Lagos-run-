@@ -5,7 +5,7 @@ import { lagosGame } from './main';
 import { GameHUD } from './ui/GameHUD';
 import { GameOver } from './ui/GameOver';
 import { MainMenu } from './ui/MainMenu';
-import { OfflineBanner } from './ui/PWAInstallButton';
+import { OfflineBanner, PWAUpdateBanner } from './ui/PWAInstallButton';
 import { SplashScreen } from './ui/SplashScreen';
 
 export default function App() {
@@ -46,6 +46,7 @@ export default function App() {
       {showSplash && <SplashScreen onDismiss={() => setShowSplash(false)} />}
 
       <OfflineBanner />
+      <PWAUpdateBanner />
     </div>
   );
 }

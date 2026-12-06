@@ -70,7 +70,7 @@ export const RewardsLeaderboardModal: React.FC<RewardsLeaderboardModalProps> = (
                 tab === 'districts' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
-              Districts ({save.unlockedDistricts.length}/10)
+              Districts ({save.unlockedDistricts.length}/{DISTRICTS.length})
             </button>
           </div>
         </div>
