@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import { lagosGame } from '../main';
+import { PWAInstallButton } from './PWAInstallButton';
 
 const SPLASH_IMAGE_SRC =
   './assets/aistudio/Meta_AI_AQOTZLNzgt6JF9CObjQ-RhyS6RYQNyPskn-xgcKVt0aBfj_V8M5e_pUKMkgJPcQ1BU2yKQjwAL6eK_vV2jeLJ_wC_20261204_165105_b6604ad1.jpg';
@@ -66,6 +67,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDismiss }) => {
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="absolute top-4 right-4 z-30"
+      >
+        <PWAInstallButton compact />
+      </div>
+
       {/* Atmospheric widescreen fill behind portrait key art on desktop/landscape screens */}
       {!imgError && (
         <img

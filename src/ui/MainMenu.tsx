@@ -67,7 +67,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="bg-slate-950/90 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 shadow-xl">
             <Coins className="w-4 h-4 text-amber-400" />
             <span className="font-mono-num text-base font-bold text-amber-300">
