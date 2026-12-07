@@ -11,7 +11,7 @@ export const GameOver: React.FC<GameOverProps> = ({ hud }) => {
   const saveData = lagosGame.saveManager.getData();
 
   return (
-    <div className="fixed inset-0 z-30 bg-slate-950/82 flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-30 bg-slate-950/82 flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] overflow-y-auto">
       <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 p-6 sm:p-7 shadow-2xl my-auto">
         <div className="text-center">
           <p className="text-xs font-semibold text-amber-400 tracking-wide">

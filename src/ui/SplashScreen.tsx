@@ -69,7 +69,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDismiss }) => {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="absolute top-4 right-4 z-30"
+        className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-30"
       >
         <PWAInstallButton compact />
       </div>
@@ -110,7 +110,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDismiss }) => {
       )}
 
       {/* Bottom Scrim & Entry CTA */}
-      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent px-5 pt-12 pb-6 sm:pb-8 flex flex-col items-center">
+      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent px-5 pt-12 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8 flex flex-col items-center">
         <div className="w-full max-w-xs flex flex-col items-center gap-3">
           {!ready ? (
             <div className="w-full">

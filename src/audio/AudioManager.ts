@@ -71,6 +71,13 @@ export class AudioManager {
     this.musicMode = mode;
     this.stepIndex = 0;
 
+    this.startMusicInterval(mode);
+  }
+
+  private startMusicInterval(mode: 'menu' | 'game'): void {
+    if (this.musicTimer !== null) {
+      clearInterval(this.musicTimer);
+    }
     const tempoMs = mode === 'game' ? 132 : 168; // ~113 BPM Afrobeat 16th-note pulse
     this.musicTimer = window.setInterval(() => {
       if (!this.ctx || !this.musicGain || !this.musicEnabled || this.ctx.state !== 'running') {
@@ -86,6 +93,35 @@ export class AudioManager {
     if (this.musicTimer !== null) {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
+    }
+  }
+
+  public suspendForBackground(): void {
+    if (this.musicTimer !== null) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  public resumeFromBackground(): void {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    if (this.musicMode !== 'off' && this.musicTimer === null) {
+      this.startMusicInterval(this.musicMode);
+    }
+  }
+
+  public dispose(): void {
+    this.stopMusic();
+    if (this.ctx) {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+      this.musicGain = null;
+      this.sfxGain = null;
     }
   }
 

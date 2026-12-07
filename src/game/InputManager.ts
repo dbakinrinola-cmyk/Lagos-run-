@@ -19,7 +19,7 @@ export class InputManager {
   private pointerStartY = 0;
   private pointerHandled = false;
 
-  private readonly swipeThreshold = 22;
+  private readonly swipeThreshold = 18;
   private targetElement: HTMLElement | null = null;
 
   public attach(element: HTMLElement): void {
@@ -31,7 +31,7 @@ export class InputManager {
     element.addEventListener('touchstart', this.handleTouchStart, { passive: true });
     element.addEventListener('touchmove', this.handleTouchMove, { passive: false });
     element.addEventListener('touchend', this.handleTouchEnd, { passive: true });
-    element.addEventListener('touchcancel', this.handleTouchEnd, { passive: true });
+    element.addEventListener('touchcancel', this.handleTouchCancel, { passive: true });
     element.addEventListener('mousedown', this.handleMouseDown);
     window.addEventListener('mousemove', this.handleMouseMove);
     window.addEventListener('mouseup', this.handleMouseUp);
@@ -45,7 +45,7 @@ export class InputManager {
       this.targetElement.removeEventListener('touchstart', this.handleTouchStart);
       this.targetElement.removeEventListener('touchmove', this.handleTouchMove);
       this.targetElement.removeEventListener('touchend', this.handleTouchEnd);
-      this.targetElement.removeEventListener('touchcancel', this.handleTouchEnd);
+      this.targetElement.removeEventListener('touchcancel', this.handleTouchCancel);
       this.targetElement.removeEventListener('mousedown', this.handleMouseDown);
       this.targetElement = null;
     }
@@ -141,14 +141,31 @@ export class InputManager {
     if (!ended) return;
 
     if (!this.swipeHandled) {
-      const now = performance.now();
-      if (now - this.lastTapTime < 280) {
-        this.trigger('special');
-        this.lastTapTime = 0;
+      const dx = ended.clientX - this.touchStartX;
+      const dy = ended.clientY - this.touchStartY;
+      if (Math.abs(dx) >= this.swipeThreshold || Math.abs(dy) >= this.swipeThreshold) {
+        if (Math.abs(dx) > Math.abs(dy)) {
+          this.trigger(dx > 0 ? 'right' : 'left');
+        } else {
+          this.trigger(dy < 0 ? 'jump' : 'slide');
+        }
       } else {
-        this.lastTapTime = now;
+        const now = performance.now();
+        if (now - this.lastTapTime < 280) {
+          this.trigger('special');
+          this.lastTapTime = 0;
+        } else {
+          this.lastTapTime = now;
+        }
       }
     }
+    this.activeTouchId = null;
+    this.swipeHandled = false;
+  };
+
+  private handleTouchCancel = (e: TouchEvent): void => {
+    const cancelled = this.findActiveTouch(e.changedTouches);
+    if (!cancelled) return;
     this.activeTouchId = null;
     this.swipeHandled = false;
   };

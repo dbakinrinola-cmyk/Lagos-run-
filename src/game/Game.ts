@@ -70,6 +70,9 @@ export class Game {
   private slowFrameAcc = 0;
   private slowFrameCount = 0;
   private adaptiveDprReduced = false;
+  private pausedRenderPending = false;
+  private orientationResizeTimer: number | null = null;
+  private pushedRunHistory = false;
 
   private camPos = new THREE.Vector3(0, 4.6, 8.2);
   private camTarget = new THREE.Vector3(0, 1.5, -10);
@@ -163,10 +166,17 @@ export class Game {
       this.renderer.compile(this.scene, this.camera);
     }
 
-    // 6. Input & Resize
+    // 6. Input, Resize & Mobile Lifecycle
     this.input.attach(this.renderer.domElement);
     this.input.onAction(this.handleInput);
     window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    window.addEventListener('pagehide', this.handlePageHide);
+    window.addEventListener('blur', this.handleWindowBlur);
+    window.addEventListener('focus', this.handleWindowFocus);
+    window.addEventListener('orientationchange', this.handleOrientationChange);
+    document.addEventListener('backbutton', this.handleAndroidBackButton);
+    window.addEventListener('popstate', this.handlePopState);
 
     // Subscribe to save changes for settings & character sync
     this.saveManager.subscribe(this.handleSaveChange);
@@ -180,15 +190,28 @@ export class Game {
   public unmount(): void {
     if (!this.container) return;
     this.loop.stop();
-    this.audio.stopMusic();
+    this.audio.dispose();
     this.input.detach();
     window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    window.removeEventListener('pagehide', this.handlePageHide);
+    window.removeEventListener('blur', this.handleWindowBlur);
+    window.removeEventListener('focus', this.handleWindowFocus);
+    window.removeEventListener('orientationchange', this.handleOrientationChange);
+    document.removeEventListener('backbutton', this.handleAndroidBackButton);
+    window.removeEventListener('popstate', this.handlePopState);
+    if (this.orientationResizeTimer !== null) {
+      window.clearTimeout(this.orientationResizeTimer);
+      this.orientationResizeTimer = null;
+    }
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
+    this.disposeSceneResources();
     this.composer.dispose();
     this.world.dispose();
     this.envTexture?.dispose();
+    this.sunLight?.shadow?.map?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
@@ -247,9 +270,20 @@ export class Game {
     this.nearMissPunch = 0;
     this.skyCoinTimer = 0;
     this.stumbleGraceTimer = 0;
+    this.pausedRenderPending = false;
     this.menuCameraMode = 'menu';
     this.player.group.rotation.y = 0;
     this.phase = GamePhase.PLAYING;
+    this.loop?.resume();
+
+    if (!this.pushedRunHistory && typeof window !== 'undefined' && window.history?.pushState) {
+      try {
+        window.history.pushState({ lagosRunActive: true }, '');
+        this.pushedRunHistory = true;
+      } catch {
+        // Ignore restricted WebView history states
+      }
+    }
 
     this.audio.setDistrictBaseFreq(spec.musicBaseHz);
     this.audio.startMusic('game');
@@ -260,18 +294,24 @@ export class Game {
   public pauseRun(): void {
     if (this.phase !== GamePhase.PLAYING) return;
     this.phase = GamePhase.PAUSED;
+    this.pausedRenderPending = true;
     this.emitHud(true);
   }
 
   public resumeRun(): void {
     if (this.phase !== GamePhase.PAUSED) return;
+    this.pausedRenderPending = false;
     this.audio.unlock();
+    this.loop?.resume();
     this.phase = GamePhase.PLAYING;
     this.emitHud(true);
   }
 
   public returnToMenu(): void {
     this.phase = GamePhase.MENU;
+    this.pausedRenderPending = false;
+    this.pushedRunHistory = false;
+    this.loop?.resume();
     const startDistrict = this.saveManager.getData().selectedStartDistrict;
     const spec = this.world.reset(startDistrict, this.scene);
     this.player.setCharacter(this.characters.getSelected());
@@ -300,6 +340,10 @@ export class Game {
           : Math.min(window.devicePixelRatio, 2);
     this.renderer.setPixelRatio(dpr);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && quality !== 'low';
+    if (this.camera) {
+      this.camera.far = quality === 'low' ? 145 : quality === 'medium' ? 190 : 250;
+      this.camera.updateProjectionMatrix();
+    }
     if (this.sunLight) {
       this.sunLight.castShadow = !this.isSoftwareGl && quality !== 'low';
       const mapSize = quality === 'high' ? 2048 : 1024;
@@ -311,6 +355,9 @@ export class Game {
     }
     this.world?.setQuality(quality);
     this.composer?.setQuality(quality);
+    if (this.phase === GamePhase.PAUSED) {
+      this.pausedRenderPending = true;
+    }
   }
 
   private handleSaveChange = (): void => {
@@ -405,7 +452,10 @@ export class Game {
     }
 
     if (this.phase === GamePhase.PAUSED) {
-      this.composer.render();
+      if (this.pausedRenderPending) {
+        this.pausedRenderPending = false;
+        this.composer.render();
+      }
       return;
     }
 
@@ -720,15 +770,114 @@ export class Game {
     if (!this.container || !this.renderer || !this.camera) return;
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
+    if (width <= 0 || height <= 0) return;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.composer?.setSize(width, height);
+    if (this.phase === GamePhase.PAUSED) {
+      this.pausedRenderPending = true;
+    }
   };
+
+  private handleOrientationChange = (): void => {
+    if (this.orientationResizeTimer !== null) {
+      window.clearTimeout(this.orientationResizeTimer);
+    }
+    this.orientationResizeTimer = window.setTimeout(() => {
+      this.orientationResizeTimer = null;
+      this.handleResize();
+    }, 120);
+  };
+
+  private handleVisibilityChange = (): void => {
+    if (document.hidden) {
+      if (this.phase === GamePhase.PLAYING) {
+        this.pauseRun();
+      }
+      this.audio.suspendForBackground();
+      this.loop?.pause();
+    } else if (!this.contextLost) {
+      this.loop?.resume();
+      this.audio.resumeFromBackground();
+    }
+  };
+
+  private handlePageHide = (): void => {
+    if (this.phase === GamePhase.PLAYING) {
+      this.pauseRun();
+    }
+    this.audio.suspendForBackground();
+    this.loop?.pause();
+  };
+
+  private handleWindowBlur = (): void => {
+    if (this.phase === GamePhase.PLAYING) {
+      this.pauseRun();
+    }
+    this.audio.suspendForBackground();
+  };
+
+  private handleWindowFocus = (): void => {
+    if (!document.hidden && !this.contextLost) {
+      this.loop?.resume();
+      this.audio.resumeFromBackground();
+    }
+  };
+
+  private handleAndroidBackButton = (e: Event): void => {
+    e.preventDefault();
+    if (this.phase === GamePhase.PLAYING) {
+      this.pauseRun();
+    } else if (this.phase === GamePhase.PAUSED || this.phase === GamePhase.GAME_OVER) {
+      this.returnToMenu();
+    } else {
+      window.dispatchEvent(new CustomEvent('lagos-back-pressed'));
+    }
+  };
+
+  private handlePopState = (): void => {
+    if (this.phase === GamePhase.PLAYING) {
+      this.pushedRunHistory = false;
+      this.pauseRun();
+    } else if (this.phase === GamePhase.PAUSED || this.phase === GamePhase.GAME_OVER) {
+      this.pushedRunHistory = false;
+      this.returnToMenu();
+    } else {
+      window.dispatchEvent(new CustomEvent('lagos-back-pressed'));
+    }
+  };
+
+  private disposeSceneResources(): void {
+    if (!this.scene) return;
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+
+    this.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+        disposedGeos.add(mesh.geometry);
+        mesh.geometry.dispose();
+      }
+      const mat = mesh.material;
+      if (Array.isArray(mat)) {
+        for (const m of mat) {
+          if (m && !disposedMats.has(m)) {
+            disposedMats.add(m);
+            m.dispose();
+          }
+        }
+      } else if (mat && !disposedMats.has(mat)) {
+        disposedMats.add(mat);
+        mat.dispose();
+      }
+    });
+  }
 
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
     this.contextLost = true;
+    this.loop?.pause();
     if (this.phase === GamePhase.PLAYING) {
       this.pauseRun();
     }
@@ -736,5 +885,8 @@ export class Game {
 
   private handleContextRestored = (): void => {
     this.contextLost = false;
+    if (!document.hidden) {
+      this.loop?.resume();
+    }
   };
 }

@@ -41,6 +41,18 @@ export class GameLoop {
     clearTimeout(this.frameId);
   }
 
+  public pause(): void {
+    this.stop();
+  }
+
+  public resume(): void {
+    this.start();
+  }
+
+  public isRunning(): boolean {
+    return this.running;
+  }
+
   private scheduleNext(): void {
     if (!this.running) return;
     if (this.isSoftwareGl) {

@@ -21,7 +21,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ hud, showControlHints }) => {
   const charSpec = lagosGame.characters.getSelected();
 
   return (
-    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-5">
       {/* Pursuer Danger Vignette */}
       {hud.pursuerDanger > 0.05 && (
         <div
@@ -33,31 +33,31 @@ export const GameHUD: React.FC<GameHUDProps> = ({ hud, showControlHints }) => {
       )}
 
       {/* Top HUD Row */}
-      <div className="relative z-10 flex items-start justify-between gap-3">
+      <div className="relative z-10 flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Score, Distance & District */}
-        <div className="bg-slate-950/85 border border-slate-800 rounded-2xl px-4 py-2.5 text-slate-50 shadow-lg">
-          <div className="flex items-baseline gap-3">
-            <span className="font-mono-num text-2xl sm:text-3xl font-bold tracking-tight text-white">
+        <div className="bg-slate-950/85 border border-slate-800 rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 text-slate-50 shadow-lg min-w-0">
+          <div className="flex items-baseline gap-2 sm:gap-3">
+            <span className="font-mono-num text-xl sm:text-3xl font-bold tracking-tight text-white">
               {hud.score.toLocaleString()}
             </span>
-            <span className="font-mono-num text-sm font-bold text-amber-400">
+            <span className="font-mono-num text-xs sm:text-sm font-bold text-amber-400">
               {hud.multiplier}x
             </span>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-300 mt-0.5">
-            <span className="font-mono-num font-semibold text-teal-300">{hud.distance}m</span>
+          <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-slate-300 mt-0.5">
+            <span className="font-mono-num font-semibold text-teal-300 shrink-0">{hud.distance}m</span>
             <span aria-hidden="true">·</span>
-            <span className="font-medium truncate max-w-[140px] sm:max-w-none">{hud.districtName}</span>
+            <span className="font-medium truncate max-w-[115px] sm:max-w-none">{hud.districtName}</span>
             <span aria-hidden="true" className="hidden sm:inline">·</span>
             <span className="hidden sm:inline font-mono-num text-slate-400">{hud.speedKmh} km/h</span>
           </div>
         </div>
 
         {/* Top-Right: Coins + Pause Button */}
-        <div className="flex items-center gap-2.5 pointer-events-auto">
-          <div className="bg-slate-950/85 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 shadow-lg">
-            <Coins className="w-5 h-5 text-amber-400 shrink-0" />
-            <span className="font-mono-num text-lg font-bold text-amber-300">
+        <div className="flex items-center gap-2 sm:gap-2.5 pointer-events-auto shrink-0">
+          <div className="bg-slate-950/85 border border-slate-800 rounded-2xl px-3 sm:px-3.5 py-2 sm:py-2.5 flex items-center gap-1.5 sm:gap-2 shadow-lg">
+            <Coins className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
+            <span className="font-mono-num text-base sm:text-lg font-bold text-amber-300">
               {hud.coins.toLocaleString()}
             </span>
           </div>

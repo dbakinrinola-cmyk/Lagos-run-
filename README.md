@@ -4,11 +4,11 @@ A fast-paced 3D endless runner built with Three.js, React, TypeScript, and Vite,
 
 ## Features
 
-- **Fast-Paced 3-Lane Runner**: Snappy lane switching, responsive jump/slide arcs, progressive speed scaling with milestone surges, dynamic camera FOV, and near-miss rewards.
+- **Fast-Paced 3-Lane Runner**: Snappy touch swipe controls, responsive jump/slide arcs, progressive speed scaling with milestone surges, dynamic camera FOV, and near-miss rewards.
 - **14 Connected Lagos Districts**: Seamless streaming road, atmosphere, and district architecture across Ikeja & Allen Avenue, Computer Village, Oshodi, Ikorodu Road, Yaba, Surulere, Agege, Third Mainland Bridge, Balogun Market, Lagos Island, Marina Waterfront, Victoria Island, Lekki Link Bridge, and Eko Atlantic.
 - **Authentic Lagos Traffic & Scenery**: Commercial yellow Danfo and Korope buses with twin black stripes, LASTMA traffic patrol vans with flashing beacons, Okada motorcycles, Keke Napeps, Nigerian Green-White-Green flags, animated pedestrians, roadside vegetation, and market stalls.
-- **Offline-Ready PWA**: Installable standalone experience with `manifest.webmanifest`, `service-worker.js`, full asset caching, and an in-app update prompt when new builds deploy.
-- **Android Ready**: Configurable graphics presets (`Low`, `Medium`, `High`), adaptive DPR scaling, instanced geometry, object pooling, and Capacitor packaging support.
+- **100% Offline PWA & Native WebView Ready**: Installable standalone portrait experience with `manifest.webmanifest`, `service-worker.js`, zero external CDN font/asset requests, and automatic Capacitor native detection.
+- **Android Optimization**: Configurable graphics presets (`Low`, `Medium`, `High`), adaptive DPR scaling, early frustum clipping on low-end GPUs, background pause/audio suspension, instanced geometry, and object pooling.
 
 ## Development
 
@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-## Production Build & Static PWA Hosting (GitHub Pages / Vercel)
+## Production Web & PWA Build
 
 ```bash
 npm run lint
@@ -26,24 +26,36 @@ npm run build
 
 Deploy the generated `dist/` folder directly to Vercel, Netlify, or GitHub Pages. Relative `./` asset paths are enabled so both root domains and repository subpaths resolve cleanly.
 
-## Packaging for Android APK via Capacitor
+## Converting to an Android APK (Capacitor & SwapLab)
 
-1. Build the production web bundle:
+The repository is pre-configured with `capacitor.config.json` (`appId: "com.lagosrun.game"`, `appName: "Lagos Run"`, `webDir: "dist"`), `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, and a synced `package-lock.json`.
+
+### Automated / SwapLab Workflow
+
+1. Install dependencies from the lockfile:
+   ```bash
+   npm install
+   ```
+2. Build the offline production bundle into `dist/`:
    ```bash
    npm run build
    ```
-2. Install Capacitor dependencies and initialize Android (first time only):
+3. Initialize Android once (if an `android/` folder does not exist yet) and sync web assets:
    ```bash
-   npm install @capacitor/core @capacitor/cli @capacitor/android
    npx cap add android
-   ```
-3. Sync the built `dist/` bundle into the Android project:
-   ```bash
    npx cap sync android
    ```
-4. Open Android Studio to build a debug or signed release `.apk` / `.aab`:
+4. Build the APK in Android Studio or via Gradle:
    ```bash
    npx cap open android
    ```
+   Or from the `android/` directory without opening the IDE:
+   ```bash
+   ./gradlew assembleDebug
+   ```
 
-When running inside Capacitor's native Android WebView, browser Service Worker registration is automatically skipped and cleared so APK updates load bundled assets directly.
+### Android Notes
+
+- **Zero Extra Permissions**: No camera, microphone, location, or contacts permissions are required — gameplay, audio synthesis (Web Audio API), and save progression (`localStorage`) run completely offline inside Android WebView.
+- **Lifecycle & Hardware Back**: Switching apps or turning off the screen automatically pauses an active run and suspends audio/rendering. The Android back gesture/button pauses during gameplay or closes open menu panels.
+- **Service Worker Handling**: Inside Capacitor's native Android WebView, browser Service Worker registration is automatically skipped so APK updates always load bundled local assets directly.
