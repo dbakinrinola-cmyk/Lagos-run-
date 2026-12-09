@@ -3,7 +3,6 @@ import { Monitor, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { GraphicsQuality } from '../game/GameState';
 import { SaveData } from '../game/SaveManager';
 import { lagosGame } from '../main';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsProps {
   save: SaveData;
@@ -139,9 +138,8 @@ export const SettingsModal: React.FC<SettingsProps> = ({ save, onClose }) => {
             </button>
           </div>
 
-          {/* PWA Install & Reset */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <PWAInstallButton />
+          {/* Reset Progress */}
+          <div className="flex items-center justify-end gap-3 pt-2">
             {!confirmReset ? (
               <button
                 onClick={() => setConfirmReset(true)}

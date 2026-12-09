@@ -14,7 +14,6 @@ import { DISTRICTS } from '../game/GameState';
 import { SaveData } from '../game/SaveManager';
 import { lagosGame } from '../main';
 import { MissionsModal } from './MissionsModal';
-import { PWAInstallButton } from './PWAInstallButton';
 import { RewardsLeaderboardModal } from './RewardsLeaderboardModal';
 import { SettingsModal } from './Settings';
 
@@ -82,8 +81,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({ save }) => {
               {save.coins.toLocaleString()}
             </span>
           </div>
-
-          <PWAInstallButton />
 
           <button
             onClick={toggleMusic}

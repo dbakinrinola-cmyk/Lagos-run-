@@ -5,7 +5,7 @@ import { lagosGame } from './main';
 import { GameHUD } from './ui/GameHUD';
 import { GameOver } from './ui/GameOver';
 import { MainMenu } from './ui/MainMenu';
-import { OfflineBanner, PWAUpdateBanner } from './ui/PWAInstallButton';
+import { OfflineBanner, PWAUpdateBanner } from './ui/PWAStatusBanners';
 import { SplashScreen } from './ui/SplashScreen';
 
 export default function App() {
